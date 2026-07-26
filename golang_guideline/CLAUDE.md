@@ -104,8 +104,25 @@ monorepo 멀티 서비스 트리 예시(단일 서비스 레이아웃 위에 서
 - 필수 문서: SRS(`docs/requirements/SRS.md`), 아키텍처(`docs/architecture/ARCHITECTURE.md`), 상세 설계(`docs/design/DESIGN.md`), API 명세(`docs/api/openapi.yaml`), 테스트 계획/결과(`docs/test/`), 추적성 매트릭스(`docs/traceability/TRACEABILITY.md`).
 - feature 추가·bugfix 시 관련 ISO 문서(요구사항·설계·API·추적성)를 함께 갱신하여 코드-문서 정합성을 유지합니다.
 
+## 하네스 활용
+
+전역 하네스(`~/.claude/agents/`, `~/.claude/skills/` — 상세는 `global_guideline/HARNESS.md`)에서 언어 무관 항목을 사용합니다.
+
+| 상황 | 사용 | 비고 |
+|------|------|------|
+| 코드 추가·수정 후 검증 | `/code-review` | 규약 판단 기준은 `docs/CODING_CONVENTION.md`. C++ 특화 체크리스트는 적용되지 않음 |
+| 프로젝트 현황·개선 계획 | `/project-analysis` | 구조·중복·데드 코드·문서 정합성은 언어 무관 |
+| 중복·구조 리뷰 | `structure-reviewer` | |
+| 데드 코드·미구현 탐지 | `dead-code-hunter` | 미사용 export·미등록 파일 판정 시 Go 관례(대문자 export, `internal/`) 확인 필요 |
+| 표준·외부 API 확인 | `code-researcher` | |
+| ISO 문서 작성·갱신 | `iso-doc-writer` | |
+
+- `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Go 게이트(`gofmt`·`go vet`·`golangci-lint`·`go test -race`)는 main session이 직접 실행합니다.
+- Go 전용 빌드·검사 에이전트가 필요하면 `cpp-build-verifier`를 원본으로 삼아 명령과 에러 분류만 교체합니다.
+
 ## 가드레일
 
 - 작업 완료 전 다음을 모두 통과시킵니다: `gofmt -l .`(출력 없음), `go vet ./...`, `golangci-lint run`, `go test ./... -race`.
+- 검증은 `/code-review`로 수행하고, 지침서 반영 후 다시 실행해 더블체크합니다.
 - 임의로 커밋·PR을 생성하지 않습니다(사용자가 직접 수행).
 - 추측하지 않습니다. 불확실한 API·문법은 검색·확인 후 사용하고, 지시가 불명확하면 되물어봅니다.

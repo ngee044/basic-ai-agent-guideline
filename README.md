@@ -3,11 +3,13 @@
 언어별 개발 가이드라인, 코드 규약(CODING_CONVENTION), ISO 문서 규약(ISO_DOCUMENTS_CONVENTION)의 "템플릿" 모음입니다.
 실제 Go/Python/C++ 프로젝트 루트에 복사한 뒤, 프로젝트에 맞게 `{{PLACEHOLDER}}`를 채우고 수정해 사용합니다.
 
+문서 템플릿과 함께 **Claude Code 하네스**(`~/.claude/`에 배치하는 에이전트·스킬)도 포함합니다. 문서가 "무엇을 지켜야 하는가"를 규정한다면, 하네스는 그 지침을 실제로 수행하는 절차(`/code-review`, `/project-analysis`, `/cpp-project-init`)와 담당 에이전트를 제공합니다. 상세는 [global_guideline/HARNESS.md](global_guideline/HARNESS.md)를 참조합니다.
+
 ## 디렉터리 구조
 
 | 디렉터리 | 설명 |
 | --- | --- |
-| `global_guideline/` | 모든 Claude Code 세션에 적용되는 사용자 전역 지침(`~/.claude/CLAUDE.md` 사본). |
+| `global_guideline/` | 사용자 전역 설정(`~/.claude/`) 사본. 전역 지침(`CLAUDE.md`) + 하네스(`agents/`, `skills/`) + 하네스 문서(`HARNESS.md`). |
 | `cpp_guideline/` | C/C++ 프로젝트 가이드라인(`CLAUDE.md`, `CODING_CONVENTION.md`, `ISO_DOCUMENTS_CONVENTION.md`). |
 | `golang_guideline/` | Go(Gin) REST API 프로젝트 가이드라인(`CLAUDE.md`, `CODING_CONVENTION.md`, `ISO_DOCUMENTS_CONVENTION.md`). |
 | `python_guideline/` | Python(FastAPI) REST API 프로젝트 가이드라인(`CLAUDE.md`, `CODING_CONVENTION.md`, `ISO_DOCUMENTS_CONVENTION.md`). |
@@ -22,7 +24,18 @@
 - `ISO_DOCUMENTS_CONVENTION.md` → 프로젝트 **docs/** 폴더(`{{PROJECT_ROOT}}/docs/ISO_DOCUMENTS_CONVENTION.md`)
 
 복사 후 문서 내 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{MODULE_PATH}}`, `{{DB}}`)를 프로젝트 값으로 채워 사용합니다.
-`global_guideline/CLAUDE.md`는 프로젝트가 아닌 사용자 홈(`~/.claude/CLAUDE.md`)에 배치하는 전역 지침입니다.
+
+`global_guideline/`은 프로젝트가 아닌 **사용자 홈(`~/.claude/`)** 에 배치합니다.
+
+```bash
+mkdir -p ~/.claude
+cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
+cp -R global_guideline/agents ~/.claude/agents          # 하네스 에이전트 7개
+cp -R global_guideline/skills ~/.claude/skills          # 하네스 스킬 3개
+chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
+```
+
+하네스는 **새 세션에서 로딩**됩니다. 복사 후 세션을 다시 시작하면 `/code-review`, `/project-analysis`, `/cpp-project-init`을 호출할 수 있습니다. 특정 프로젝트에만 적용하려면 같은 구조를 `{{PROJECT_ROOT}}/.claude/` 하위에 둡니다(이때 `.claude/`는 `.gitignore` 대상).
 
 MSA(마이크로서비스) 시스템에 적용할 때는 `msa_guideline/`(공용 MSA 템플릿)과 각 서비스가 사용하는 언어 guideline(`golang_guideline/`, `python_guideline/`, `cpp_guideline/`)을 함께 사용합니다.
 
@@ -52,6 +65,23 @@ MSA(마이크로서비스) 시스템에 적용할 때는 `msa_guideline/`(공용
 - [msa_guideline/MSA_ARCHITECTURE.md](msa_guideline/MSA_ARCHITECTURE.md)
 - [msa_guideline/ISO_MSA_CONVENTION.md](msa_guideline/ISO_MSA_CONVENTION.md)
 
-### 전역 지침
+### 전역 지침 · 하네스
 
-- [global_guideline/CLAUDE.md](global_guideline/CLAUDE.md)
+- [global_guideline/CLAUDE.md](global_guideline/CLAUDE.md) — 전역 지침(`~/.claude/CLAUDE.md`)
+- [global_guideline/HARNESS.md](global_guideline/HARNESS.md) — 하네스 카탈로그(설치·스킬·에이전트·확장 규칙·검증 결과)
+
+| 스킬 | 용도 |
+| --- | --- |
+| `/code-review` | 변경 코드 리뷰 → 반영/반박 판정 → 빌드 검증 (PR 단위/커밋 단위 자동 판별) |
+| `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → `docs/task_list.md` 작성 (코드 수정 없음) |
+| `/cpp-project-init` | clone된 빈 저장소에 C++(CMake + vcpkg) 멀티플랫폼 골격 생성 |
+
+| 에이전트 | 용도 |
+| --- | --- |
+| `code-review-reviewer` | 결함·컨벤션·과한 구현 리뷰 (읽기 전용) |
+| `code-review-author` | 리뷰 대응 지침(반영/부분반영/반박/보류 판정) |
+| `code-researcher` | std·외부 API 사실 확정 (출처·툴체인 실측) |
+| `structure-reviewer` | 중복·구조·추상화 과잉 (읽기 전용) |
+| `cpp-build-verifier` | 빌드·테스트 검증 (읽기 전용) |
+| `dead-code-hunter` | 데드 코드·미구현 탐지 (읽기 전용) |
+| `iso-doc-writer` | ISO 문서·task list 작성 (`docs/`만 수정) |

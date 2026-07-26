@@ -1,0 +1,23 @@
+#include "Logger.h"
+
+#include <cstdint>
+#include <format>
+
+using namespace Utilities;
+
+auto main(int32_t argc, char* argv[]) -> int32_t
+{
+	(void)argc;
+	(void)argv;
+
+	Logger::handle().file_mode(LogTypes::None);
+	Logger::handle().console_mode(LogTypes::Information);
+	Logger::handle().start("{{PROJECT_NAME}}");
+
+	Logger::handle().write(LogTypes::Information, std::format("{} started", "{{PROJECT_NAME}}"));
+
+	Logger::handle().stop();
+	Logger::destroy();
+
+	return 0;
+}

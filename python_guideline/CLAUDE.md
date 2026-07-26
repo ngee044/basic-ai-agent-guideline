@@ -96,8 +96,25 @@ uv run mypy .                              # 타입 검사 (poetry: poetry run m
 - ISO 문서 규약은 `docs/ISO_DOCUMENTS_CONVENTION.md`를 참조합니다.
 - feature/bugfix 등 변경 시 관련 요구사항·설계·API·추적성 문서를 갱신합니다.
 
+## 하네스 활용
+
+전역 하네스(`~/.claude/agents/`, `~/.claude/skills/` — 상세는 `global_guideline/HARNESS.md`)에서 언어 무관 항목을 사용합니다.
+
+| 상황 | 사용 | 비고 |
+|------|------|------|
+| 코드 추가·수정 후 검증 | `/code-review` | 규약 판단 기준은 `docs/CODING_CONVENTION.md`. C++ 특화 체크리스트는 적용되지 않음 |
+| 프로젝트 현황·개선 계획 | `/project-analysis` | 구조·중복·데드 코드·문서 정합성은 언어 무관 |
+| 중복·구조 리뷰 | `structure-reviewer` | |
+| 데드 코드·미구현 탐지 | `dead-code-hunter` | 동적 임포트·엔트리포인트(`pyproject.toml`)·DI(`Depends`) 경유 참조를 반드시 확인 후 판정 |
+| 표준·외부 API 확인 | `code-researcher` | |
+| ISO 문서 작성·갱신 | `iso-doc-writer` | |
+
+- `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Python 게이트(`ruff`·`mypy`·`pytest`)는 main session이 직접 실행합니다.
+- Python 전용 검사 에이전트가 필요하면 `cpp-build-verifier`를 원본으로 삼아 명령과 에러 분류만 교체합니다.
+
 ## 가드레일
 
 - 완료 전 `uv run ruff check .`, `uv run mypy .`, `uv run pytest`가 모두 통과해야 합니다.
+- 검증은 `/code-review`로 수행하고, 지침서 반영 후 다시 실행해 더블체크합니다.
 - 임의 커밋/PR 생성 금지(사용자가 직접 수행).
 - 추측 금지: 불확실하면 검색·확인 후 진행하고, 불명확한 지시는 되물어봅니다.

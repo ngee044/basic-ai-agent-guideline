@@ -40,7 +40,7 @@ CppToolkit(C++23) 기반 C/C++ REST/서버 프로젝트 루트에 놓이는 Clau
 - 각 프로세스/실행 파일(예: MainServer, MainServerConsumer, UserClient, (선택) RestAPI)을 하나의 **서비스 경계**로 취급합니다. 기존 다중 프로세스 구조가 곧 서비스 분할의 출발점이며, 계층형(handler/router → service → repository) 구조는 각 서비스 **내부** 구조로 그대로 유지합니다.
 - 외부 클라이언트 진입은 REST **게이트웨이**(`{{GATEWAY}}` — Go/Gin 또는 C++)로 단일화하고, 내부 서비스를 외부에 직접 노출하지 않습니다.
 - 서비스 간 통신은 상태 전파·느슨한 결합이 중요하면 `{{BROKER}}`(RabbitMQ/Kafka) 기반 **비동기**를, 즉시 응답이 필요하면 Boost.Asio/REST 기반 **동기**를 사용합니다(동기 호출 체인은 짧게 유지).
-- 기존 규약(오류 `std::expected`/`tuple`, 수명주기 설정→start→사용→stop→reset, Logger 싱글턴, 모듈별 종료 API 차이)을 그대로 재사용하며, 그 위에 계약·멱등성·관측성 전파·회복탄력성·독립 배포를 더합니다.
+- 기존 규약(오류 `std::expected`, 수명주기 설정→start→사용→stop→reset, Logger 싱글턴, 모듈별 종료 API 차이)을 그대로 재사용하며, 그 위에 계약·멱등성·관측성 전파·회복탄력성·독립 배포를 더합니다.
 - 채택 기준(기본 스탠스: modular-monolith-first, 정당화될 때 서비스로 추출)과 패턴 상세는 `msa_guideline/MSA_ARCHITECTURE.md`를 참조합니다.
 
 ## 기술 스택
@@ -75,6 +75,23 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 - 모듈 on/off는 configure 시점 옵션으로 제어합니다(예: `-DBUILD_NETWORK_LIB=OFF`, `-DBUILD_SAMPLES=OFF` — 프로젝트 옵션명에 맞게).
 - `vcpkg.json`을 변경했다면 의존성 재설치가 필요합니다(예: `FRESH_DEPS=1 ./build.sh` — 프로젝트 스크립트 규약에 맞게).
 
+## 하네스 활용
+
+전역 하네스(`~/.claude/agents/`, `~/.claude/skills/` — 상세는 `global_guideline/HARNESS.md`)를 이 프로젝트에서 다음과 같이 사용합니다.
+
+| 상황 | 사용 |
+|------|------|
+| 코드 추가·수정 후 검증 | `/code-review` — 범위 자동 판별(PR 단위/커밋 단위) → 병렬 리뷰 → 반영/반박 판정 → 빌드 검증 |
+| 프로젝트 현황 파악·개선 계획 | `/project-analysis` — 컨셉 확정 → 중복·구조·데드 코드 점검 → `docs/task_list.md` |
+| 신규 C++ 저장소 골격 생성 | `/cpp-project-init` — CMake + vcpkg + 멀티플랫폼 골격 생성 후 실제 빌드 검증 |
+| 빌드 실패 원인 분석 | `cpp-build-verifier` — 표준 버전 부족 / 툴체인 미지원 / 링크 / vcpkg / 플랫폼으로 원인 분류 |
+| 툴킷·std·외부 API 사용법 확인 | `code-researcher` — 헤더·`Samples/`·공식 문서로 확정하고 출처를 남김(추측 금지 규칙의 실행 수단) |
+| ISO 문서 작성·갱신 | `iso-doc-writer` — 문서 주장을 코드에서 검증하고 `file:line` 근거를 남김 |
+
+- 리뷰 계열 에이전트는 파일 수정 권한이 없습니다. 수정 판정은 main session이 `code-review-author` 지침에 따라 수행합니다.
+- 리뷰 기준의 1순위는 **이 프로젝트의 `docs/CODING_CONVENTION.md`** 입니다. 하네스의 C++ 체크리스트는 그 다음입니다. 규약이 없으면 하네스가 규약 문서 작성을 먼저 제안합니다.
+- 오류 규약은 `std::expected` 단일 체계입니다. 하네스의 리뷰 기준도 이와 일치하므로, 레거시 `tuple` 반환이 남아 있는 코드에서는 리뷰가 전환 후보로 지적합니다. 영향 범위가 넓으면 `docs/CODING_CONVENTION.md` §7.5에 따라 별도 작업으로 분리하십시오.
+
 ## 디렉터리 레이아웃
 
 ```text
@@ -102,7 +119,7 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 
 - **함수 시그니처**: 모든 함수/메서드는 후행 반환 타입(`auto name(params) -> Ret`)을 사용하고, 빈 매개변수는 `()`가 아니라 `(void)`로 명시합니다. getter/setter는 `get_`/`set_` 접두사 없이 같은 이름 오버로드(인자 있으면 setter, `(void) const`면 getter).
 - **명명**: 클래스/파일은 PascalCase, 함수/변수는 snake_case, 멤버 변수는 snake_case + `_` 접미사(필수) — getter/setter 오버로드에서 함수명과 멤버명을 구분하는 근거입니다.
-- **오류 처리**: 성공/실패만이면 `std::expected<void, std::string>`(성공 `{}`, 실패 `std::unexpected("사유")`), 데이터+실패면 `std::tuple<std::optional<T>, std::optional<std::string>>`. 비동기/네트워크 경로에서는 예외를 던지지 않고 반환값으로 실패를 표현합니다. (애플리케이션 계층은 `std::tuple<bool, std::optional<std::string>>` 관례를 쓰기도 하니 대상 프로젝트 규약을 따릅니다.)
+- **오류 처리**: `std::expected` 단일 체계입니다. 성공/실패만이면 `std::expected<void, std::string>`(성공 `return {};`), 데이터+실패면 `std::expected<T, std::string>`(성공 `return value;`). 실패는 두 경우 모두 `std::unexpected("사유")`이고, 하위 오류는 삼키지 않고 `return std::unexpected(result.error());`로 전파합니다. 비동기/네트워크 경로에서는 예외를 던지지 않습니다. 레거시 `tuple` 오류 반환은 신규 코드에 쓰지 않으며, 전환 지침은 `docs/CODING_CONVENTION.md` §7.5를 따릅니다.
 - **헤더/include**: 헤더 최상단은 `#pragma once`, include는 flat(`#include "Logger.h"` — 경로 접두어 금지), 프로젝트 헤더는 큰따옴표·표준/서드파티는 꺾쇠, `SortIncludes: false`이므로 수동 정렬. 헤더에서 `using namespace` 금지.
 - **빌드/링크(툴킷 3대 함정)**: 폴더명 ≠ 링크 타겟명 ≠ 네임스페이스(예: `ThreadPool/` → 타겟 `Thread` → ns `Thread`), vcpkg 패키지명 ≠ `find_package` 이름 ≠ 링크 타겟. `target_link_libraries`에는 타겟명을 씁니다. 매핑 표는 `docs/module_usage_guide.md`.
 - **수명주기**: 리소스 객체(Logger, ThreadPool, Network*, Redis, RabbitMQ, Kafka)는 명시적 `설정 → start → 사용 → stop → reset` 순서. 종료 API는 모듈마다 다릅니다(ThreadPool은 `wait_stop` 없이 `stop()`이 블로킹, Network/RabbitMQ/Kafka는 `wait_stop()`).
@@ -118,5 +135,7 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 
 - 변경은 반드시 `./build.sh`(또는 `cmake --build build -j`) 빌드가 성공(에러 0)해야 합니다.
 - 변경 모듈에 해당하는 `Samples/` 실행 또는 `ctest --output-on-failure`로 검증하고, 커밋 전 `clang-format -i`를 적용합니다.
+- 검증은 `/code-review`로 수행하고, 지침서 반영 후 다시 실행해 더블체크합니다.
+- `.clang-format`에 `Standard: c++23`을 쓰지 않습니다. clang-format이 받지 않는 값이어서 **설정 전체가 무시되고 포맷팅이 무동작**합니다(`Standard: Latest` 사용). 복사·수정 후 `printf 'int main(){}\n' | clang-format --style=file:.clang-format`으로 파싱을 확인합니다.
 - 임의 커밋/PR 생성 금지(사용자가 직접 수행).
 - 추측 금지: 불확실한 API·반환 타입은 `docs/module_usage_guide.md`·헤더·Samples/·검색으로 확인 후 사용하고, 불명확한 지시는 되물어봅니다.

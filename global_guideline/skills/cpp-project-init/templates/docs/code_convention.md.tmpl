@@ -1,0 +1,90 @@
+# {{PROJECT_NAME}} 코드 컨벤션
+
+| 항목 | 내용 |
+|------|------|
+| 문서 ID | `{{PROJECT_ABBR}}-CONV-001` |
+| 언어 표준 | C++23 (`CMAKE_CXX_STANDARD 23`) |
+| 포맷터 | `.clang-format` (GNU 기반, 탭 들여쓰기, 170 컬럼) |
+| 작성일 | {{TODAY}} |
+| 상태 | 활성 (Active) |
+
+{{TOOLKIT_CONVENTION_NOTE}}
+
+> 포맷팅(들여쓰기·줄바꿈·중괄호 위치)은 전적으로 `.clang-format` 에 위임한다. 이 문서는 포맷터가 강제할 수 없는 **명명·구조·관용구**를 규정한다. 커밋 전 `clang-format -i <파일>` 을 실행한다.
+
+---
+
+## 1. 파일 / 디렉터리
+
+- **한 클래스 = 한 쌍의 파일** (`ClassName.h` + `ClassName.cpp`). 선언과 정의를 분리한다.
+- 파일명은 클래스명과 동일한 **PascalCase**.
+- enum/상수/타입 전용 헤더는 의도를 이름에 드러낸다: `LogTypes.h`, `Protocol.h`.
+- 템플릿 전용 정의는 `.hpp`.
+- 새 소스는 `src/CMakeLists.txt` 의 `SOURCE_FILES` 에 **명시적으로 등록**한다(GLOB 금지).
+
+## 2. 명명
+
+| 대상 | 규칙 | 예시 |
+|------|------|------|
+| 클래스 / 구조체 | PascalCase | `SessionManager` |
+| 파일 | PascalCase (클래스명 일치) | `SessionManager.cpp` |
+| 함수 / 메서드 | snake_case | `start`, `remove_session` |
+| 지역 변수 / 매개변수 | snake_case | `session_id` |
+| 멤버 변수 | snake_case + **`_` 접미사** | `session_id_` |
+| enum class | PascalCase 타입 + PascalCase 값 | `LogTypes::Warning` |
+| 네임스페이스 | PascalCase | `{{PROJECT_NAME}}` |
+| 매크로 / 컴파일 플래그 | UPPER_SNAKE_CASE | `{{PROJECT_NAME_UPPER}}_USE_X` |
+
+## 3. 함수 시그니처
+
+- **후행 반환 타입 필수**: `auto name(params) -> ReturnType`
+- 빈 매개변수는 `()` 가 아니라 **`(void)`**
+- 읽기 전용 비-trivial 타입은 `const T&`, 소유권 공유는 `std::shared_ptr<T>` 값 전달
+- 기본 인자는 헤더 선언부에만
+- getter/setter 는 **같은 이름 오버로드**(인자 있으면 setter, `(void) const` 면 getter). `get_`/`set_` 접두사 금지
+
+## 4. 오류 처리
+
+- 표준: **`std::expected<void, std::string>`** (부수효과만), **`std::expected<T, std::string>`** (값 반환)
+- 성공 `return {};` / 실패 `return std::unexpected("사유")`
+- 하위 오류는 삼키지 말고 전파한다: `if (!result) { return std::unexpected(result.error()); }`
+- **비동기·콜백·네트워크 경로에서 예외를 던지지 않는다.** 예외 가능 지점은 `try/catch` 로 감싸 `expected` 로 변환한다.
+- `shared_ptr` 역참조 전 null 검사. 치명적이지 않으면 경고 로그 후 안전한 기본값 반환.
+- 반환된 `expected` 를 검사 없이 버리지 않는다.
+
+## 5. 헤더 / include
+
+- 모든 헤더 최상단 **`#pragma once`**
+- include 는 **수동 정렬**(`SortIncludes: false`). 순서: 짝 헤더 → 프로젝트 헤더(`"..."`) → 표준(`<...>`) → 서드파티(`<...>`)
+- 헤더에서는 전방 선언으로 의존을 줄인다.
+- **헤더에서 `using namespace` 금지** (`.cpp` 상단에서는 허용)
+
+## 6. 메모리 / 수명
+
+- 공유 소유권 `std::shared_ptr`, 단독 소유권 `std::unique_ptr`, 순환 참조 차단 `std::weak_ptr`
+- 자신을 콜백에 넘기는 클래스는 `std::enable_shared_from_this<T>` 를 상속하고 `get_ptr()` 로 노출
+- 비동기 콜백에 `this` 를 원시 캡처하지 않는다: `[self = shared_from_this()]`
+- 소멸자에서 보유 리소스를 정리한다(`stop()` → `clear()` → `reset()`)
+
+## 7. 동시성
+
+- 플래그/카운터는 `std::atomic`
+- 임계 구역은 `std::scoped_lock<std::mutex> lock(mutex_);`, 잠금 범위는 블록으로 최소화
+- **잠금 보유 중 사용자 콜백을 호출하지 않는다**(재진입 데드락)
+- 대기/통지는 `std::condition_variable` + predicate
+
+## 8. 문자열 / 로깅
+
+- 문자열 조립은 **`std::format`** (`+` 연결, `sprintf` 금지)
+- 로그 레벨을 목적에 맞게 사용한다(오류/경고/정보/디버그 구분)
+
+## 9. 주석
+
+- **WHY 가 자명하지 않을 때만** 작성한다. 코드가 스스로 설명하는 내용을 중복 서술하지 않는다.
+- 보류 작업은 `// TODO:` + 남은 일 한 줄.
+
+## 10. 빌드
+
+- 새 의존성은 `vcpkg.json` 에 추가한다. `builtin-baseline` 은 임의로 변경하지 않는다.
+- 새 모듈은 루트 `CMakeLists.txt` 에 `option()` + `add_subdirectory()` 로 등록한다.
+- 변경 후 `./build.sh` (Windows: `scripts\build.bat`) 가 **반드시 성공**해야 한다.

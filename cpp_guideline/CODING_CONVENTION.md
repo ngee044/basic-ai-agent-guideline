@@ -8,7 +8,7 @@
 | 포맷터 | `.clang-format` (GNU 기반, Tab 들여쓰기, 170 컬럼) |
 | 상태 | 활성 (Active) |
 
-> 본 문서는 **CppToolkit 및 그 소비 애플리케이션에 실제로 적용된 관례를 추출·일반화한 범용 템플릿**입니다. 새 C++ 프로젝트의 `docs/`로 복사해 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{PROJECT_PREFIX}}`, `{{MODULE_NAME}}`, `{{NAMESPACE}}`)를 채워 사용합니다. 규약 자체(C++23, `.clang-format` 설정, 후행 반환 타입, `std::expected`/`tuple` 오류 규약, `#pragma once`, 명명 규칙 등)는 보편 규칙이므로 그대로 유지합니다. 새 코드는 본 문서를 따르고, 기존 코드를 수정할 때는 주변 코드의 스타일에 맞춥니다. 신규 규칙 제안은 PR 논의를 통해 본 문서를 갱신한 뒤 적용합니다.
+> 본 문서는 **CppToolkit 및 그 소비 애플리케이션에 실제로 적용된 관례를 추출·일반화한 범용 템플릿**입니다. 새 C++ 프로젝트의 `docs/`로 복사해 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{PROJECT_PREFIX}}`, `{{MODULE_NAME}}`, `{{NAMESPACE}}`)를 채워 사용합니다. 규약 자체(C++23, `.clang-format` 설정, 후행 반환 타입, `std::expected` 오류 규약, `#pragma once`, 명명 규칙 등)는 보편 규칙이므로 그대로 유지합니다. 새 코드는 본 문서를 따르고, 기존 코드를 수정할 때는 주변 코드의 스타일에 맞춥니다. 신규 규칙 제안은 PR 논의를 통해 본 문서를 갱신한 뒤 적용합니다.
 
 ---
 
@@ -64,9 +64,15 @@
 - `SpaceBeforeParens: ControlStatements` — `if (`, `for (`처럼 제어문 키워드 뒤에만 공백을 둡니다(함수 호출 `f(`에는 공백 없음).
 - `AccessModifierOffset: -4` — `public:`/`private:`는 한 단계 내어씁니다.
 - `AlignTrailingComments: Always` — 후행 주석을 정렬합니다.
-- `Standard: c++23`.
+- `Standard: Latest` — 최신 표준 파싱. **`c++23`은 clang-format이 받지 않는 값**이며, 지정하면 설정 파일 전체가 파싱 실패(`unknown enumerated scalar`)하여 **포맷팅이 아예 동작하지 않습니다.**
 
 `.clang-format`은 프로젝트 루트(또는 서브모듈이 제공하는 것)를 그대로 사용합니다. 임의로 설정을 바꾸지 않습니다.
+
+설정 파일을 복사·수정한 뒤에는 파싱 유효성을 확인합니다(무효 값이 있으면 조용히 무시되므로 포맷이 적용된 것처럼 보이지 않습니다).
+
+```bash
+printf 'int main(){}\n' | clang-format --style=file:.clang-format >/dev/null && echo "clang-format OK"
+```
 
 ---
 
@@ -158,30 +164,48 @@ if (auto result = pool->start(); !result)
 }
 ```
 
-### 7.2 데이터 반환 + 오류: `std::tuple<std::optional<T>, std::optional<std::string>>`
+### 7.2 데이터 반환 + 오류: `std::expected<T, std::string>`
 
-값을 돌려주면서 실패도 표현해야 할 때는 `std::optional<결과>`와 `std::optional<오류문자열>`을 묶은 `tuple`을 씁니다. 성공 시 `{ value, std::nullopt }`, 실패 시 `{ std::nullopt, "사유" }`.
+값을 돌려주면서 실패도 표현해야 할 때는 **`std::expected<T, std::string>`** 를 씁니다. 성공 시 값을 그대로 반환(`return value;`), 실패 시 `std::unexpected("사유")`.
 
 ```cpp
-auto read_bytes(void) -> std::tuple<std::optional<std::vector<uint8_t>>, std::optional<std::string>>;
-auto remove_workers(JobPriorities priority) -> std::tuple<size_t, std::optional<std::string>>;
+auto read_bytes(void) -> std::expected<std::vector<uint8_t>, std::string>;
+auto remove_workers(JobPriorities priority) -> std::expected<size_t, std::string>;
 ```
 
-호출 측 관용구:
+호출 측 관용구 — 오류를 상위로 전파하는 경우:
 
 ```cpp
-auto [maybe_bytes, error] = file.read_bytes();
-if (maybe_bytes.has_value())
+auto {{MODULE_NAME}}::load_payload(const std::string& path) -> std::expected<std::vector<uint8_t>, std::string>
 {
-	// maybe_bytes.value() 사용
+	auto result = File(path).read_bytes();
+	if (!result)
+	{
+		return std::unexpected(result.error());   // 오류 전파
+	}
+	return result.value();
 }
 ```
 
-> 신규 코드의 "성공/실패만" 표현에는 `std::expected`를 우선합니다. `tuple` 형태는 결과 데이터를 함께 돌려줘야 할 때로 한정합니다.
+값을 소비만 하는 경우:
+
+```cpp
+auto result = file.read_bytes();
+if (!result)
+{
+	Logger::handle().write(LogTypes::Error, result.error());
+	return;
+}
+// result.value() 사용
+```
+
+> **오류 규약은 `std::expected` 단일 체계입니다.** 성공/실패만이면 §7.1의 `std::expected<void, std::string>`, 데이터를 함께 돌려주면 `std::expected<T, std::string>`. 두 경우 모두 실패 표현은 `std::unexpected("사유")` 하나로 통일되므로 호출부의 소비 관용구(`if (!result) ... result.error()`)도 같습니다.
+>
+> 과거에는 데이터+오류를 `std::tuple<std::optional<T>, std::optional<std::string>>`(성공 `{ value, std::nullopt }` / 실패 `{ std::nullopt, "사유" }`)로 표현했으나, `std::expected<T, std::string>`로 통일·마이그레이션했습니다. **신규 코드에서 tuple 오류 반환은 쓰지 않습니다.** 기존 tuple 시그니처를 수정할 때는 호출부까지 함께 전환할 수 있는 범위에서만 바꾸고, 그렇지 않으면 별도 작업으로 분리합니다.
 
 ### 7.3 비동기 / 네트워크 경로에서 예외 금지
 
-Network·RabbitMQ·Kafka 등 비동기/콜백 경로에서는 예외를 던지지 않습니다. 외부 라이브러리 호출 등 예외가 발생할 수 있는 지점은 `try/catch`로 감싸고 오류를 `expected`/`tuple`로 변환해 반환합니다. 콜백 시그니처 자체가 `std::expected<void, std::string>`을 반환하도록 설계합니다(Job 콜백, 네트워크 콜백, 컨슈머 콜백 등).
+Network·RabbitMQ·Kafka 등 비동기/콜백 경로에서는 예외를 던지지 않습니다. 외부 라이브러리 호출 등 예외가 발생할 수 있는 지점은 `try/catch`로 감싸고 오류를 `std::expected`로 변환해 반환합니다. 콜백 시그니처 자체가 `std::expected<void, std::string>`을 반환하도록 설계합니다(Job 콜백, 네트워크 콜백, 컨슈머 콜백 등).
 
 ### 7.4 방어적 null 검사
 
@@ -195,7 +219,19 @@ if (job_pool_ == nullptr)
 }
 ```
 
-> **각주(애플리케이션 계층 관례).** 애플리케이션 계층(예: 공용 모듈의 메시지 파싱/실행 콜백)에서는 `std::expected` 도입 이전의 관례로 **`std::tuple<bool, std::optional<std::string>>`** (성공 여부 `bool` + 오류 문자열 `optional`)를 콜백 반환 타입으로 쓰는 경우가 있습니다. 프로젝트의 기존 콜백 시그니처가 이 형태라면 일관성을 위해 그대로 따르되, 신규 라이브러리 계층 API는 `std::expected`를 우선합니다.
+### 7.5 레거시 오류 관례를 만났을 때
+
+`std::expected` 도입 이전 코드에는 다음 관례가 남아 있을 수 있습니다.
+
+| 레거시 형태 | 전환 대상 |
+|-------------|-----------|
+| `std::tuple<std::optional<T>, std::optional<std::string>>` | `std::expected<T, std::string>` |
+| `std::tuple<bool, std::optional<std::string>>` (애플리케이션 계층 콜백) | `std::expected<void, std::string>` |
+| `bool` 반환 + 별도 `last_error()` | `std::expected<void, std::string>` |
+
+- **신규 코드는 예외 없이 `std::expected`를 사용합니다.** 주변 코드가 레거시 형태라는 이유로 새 API를 레거시 형태로 맞추지 않습니다.
+- 기존 시그니처를 바꿀 때는 **해당 함수의 호출부를 모두 함께 전환할 수 있는 범위**에서만 진행합니다. 콜백 타입처럼 영향 범위가 넓으면(공용 모듈의 콜백 시그니처 등) 별도 작업으로 분리하고 `docs/task_list.md`에 근거·영향 범위와 함께 기록합니다.
+- 전환 도중에는 한 파일 안에 두 형태가 섞이지 않게 합니다. 파일 또는 클래스 단위로 끊어서 전환합니다.
 
 ---
 
@@ -334,7 +370,7 @@ CppToolkit 기반 프로젝트에서 신규/AI 개발자가 거의 항상 처음
 
 - 상태 전파·느슨한 결합에는 `{{BROKER}}`(RabbitMQ/Kafka) 모듈로 발행/구독합니다. 서비스 간 결합을 줄이기 위해 가능하면 async를 선호합니다.
 - 메시지는 공통 **envelope**로 감싸 `correlation_id`/`trace_id`를 포함시키고, 이 필드를 서비스 경계를 넘어 전파합니다(§16.5).
-- 소비자 콜백은 기존 콜백 반환 규약(`std::expected<void, std::string>` 또는 애플리케이션 계층의 `std::tuple<bool, std::optional<std::string>>`, §7.4 각주)을 그대로 따릅니다.
+- 소비자 콜백은 콜백 반환 규약(`std::expected<void, std::string>`, §7.1)을 그대로 따릅니다. 레거시 형태를 만났을 때의 처리는 §7.5를 참조합니다.
 - 소비자는 **idempotent**해야 합니다(at-least-once 전달 → 중복 delivery 가능). dedup 키는 **메시지 단위 고유 ID(`message_id` 또는 idempotency key)** 를 사용해 처리 이력을 확인합니다. `correlation_id`는 여러 메시지에 걸친 요청 흐름 상관/추적용이므로 중복 방어 키로 쓰지 않습니다(동일 `correlation_id`가 서로 다른 메시지에 붙을 수 있음).
 
 envelope 필드(스키마는 프로젝트 계약 문서에 고정):
@@ -351,7 +387,7 @@ envelope 필드(스키마는 프로젝트 계약 문서에 고정):
 
 - 즉시 응답이 필요하면 Boost.Asio 기반 요청/응답 또는 REST 게이트웨이를 경유합니다.
 - **모든 원격 호출에 타임아웃**을 둡니다(예: `boost::asio::steady_timer`로 데드라인 설정). 타임아웃 없는 동기 호출 체인은 금지합니다.
-- 비동기/네트워크 경로에서 예외를 던지지 않는 규약(§7.3)을 지킵니다. 원격 호출 실패는 예외가 아니라 반환값(`std::expected`/`tuple`)으로 표현합니다.
+- 비동기/네트워크 경로에서 예외를 던지지 않는 규약(§7.3)을 지킵니다. 원격 호출 실패는 예외가 아니라 반환값(`std::expected`)으로 표현합니다.
 
 ### 16.4 회복탄력성
 
@@ -467,7 +503,7 @@ namespace {{NAMESPACE}}
 - [ ] 명명 규칙 준수: 클래스/파일 PascalCase, 함수/변수 snake_case, 멤버 `_` 접미사.
 - [ ] 모든 함수/메서드가 후행 반환 타입(`auto ... -> T`), 빈 매개변수는 `(void)`.
 - [ ] getter/setter는 오버로드 패턴(`get_`/`set_` 접두사 없음), getter는 `const`.
-- [ ] 오류 규약 준수: 성공/실패만은 `std::expected<void, std::string>`, 데이터+실패는 `tuple<optional<T>, optional<string>>`. 콜백은 `return {};` / `std::unexpected(...)`.
+- [ ] 오류 규약 준수: 성공/실패만은 `std::expected<void, std::string>`, 데이터+실패는 `std::expected<T, std::string>`. 성공은 `return {};`(또는 `return value;`), 실패는 `std::unexpected("사유")`. 반환된 `expected`를 검사 없이 버리지 않았는지 확인.
 - [ ] `shared_ptr` 역참조 전 null 검사, 순환 참조는 `weak_ptr`로 차단.
 - [ ] 비동기/네트워크 경로에 예외 없음(예외 가능 지점은 `try/catch`로 감싸 반환값 변환).
 - [ ] 헤더 `#pragma once`, flat include(경로 접두어 없음), include 수동 정렬, 헤더에서 `using namespace` 없음.

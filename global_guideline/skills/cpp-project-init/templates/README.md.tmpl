@@ -1,0 +1,89 @@
+# {{PROJECT_NAME}}
+
+> TBD — 프로젝트 한 줄 소개 (무엇을 하는 프로그램인가)
+
+## 개요
+
+| 항목 | 내용 |
+|------|------|
+| 언어 표준 | C++23 |
+| 빌드 시스템 | CMake (Ninja 권장) |
+| 패키지 관리 | vcpkg (`~/vcpkg`) |
+| 지원 플랫폼 | Windows / macOS / Ubuntu |
+| CppToolkit | {{TOOLKIT_NOTE}} |
+| 테스트 | Google Test + ctest |
+
+## 실행 흐름
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant A as {{PROJECT_NAME}}
+    U->>A: start
+    A->>A: initialize
+    A-->>U: result
+```
+
+> TBD — 실제 구성요소(프로세스, 외부 인프라)가 정해지면 다이어그램을 실제 흐름으로 교체한다.
+
+## 구조
+
+```
+{{PROJECT_NAME}}/
+├── CMakeLists.txt          # 루트 빌드 정의 (플랫폼 분기, 옵션)
+├── build.sh                # macOS / Linux 빌드
+├── vcpkg.json              # 의존성 매니페스트 (builtin-baseline 고정)
+├── src/                    # 애플리케이션 소스
+├── tests/                  # gtest 테스트
+├── scripts/                # 부가 스크립트 (build.bat 등)
+├── docs/                   # 설계·검증 문서 (로컬 전용, .gitignore 대상)
+└── .github/                # PR 템플릿
+```
+
+## 빌드
+
+### macOS / Ubuntu
+
+```bash
+./build.sh                       # Release
+./build.sh --debug               # Debug
+./build.sh --clean               # build/ 삭제 후 재구성
+./build.sh --target {{PROJECT_NAME}} -j 8
+```
+
+환경 변수: `VCPKG_ROOT`(기본 `~/vcpkg`), `BUILD_TYPE`, `SDKROOT`(macOS SDK 강제 지정)
+
+### Windows
+
+```bat
+scripts\build.bat Release
+scripts\build.bat Debug --clean
+```
+
+### 산출물
+
+| 경로 | 내용 |
+|------|------|
+| `build/out/` | 실행 파일 |
+| `build/lib/` | 라이브러리 |
+
+## 테스트
+
+```bash
+cd build && ctest --output-on-failure
+```
+
+## 서브모듈
+
+```bash
+git submodule update --init --recursive
+```
+
+## 코드 규약
+
+- 포맷: `.clang-format` (GNU 기반, 탭 들여쓰기, 170 컬럼) — 커밋 전 `clang-format -i <파일>`
+- 명명·오류 처리·수명 관리 규약: `docs/code_convention.md`
+
+## 문서
+
+`docs/` 하위에 설계·검증 문서를 둔다(로컬 전용). 요구사항이 확정되면 SRS/SAD/STP/RTM을 작성한다.
