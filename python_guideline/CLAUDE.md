@@ -108,9 +108,11 @@ uv run mypy .                              # 타입 검사 (poetry: poetry run m
 | 데드 코드·미구현 탐지 | `dead-code-hunter` | 동적 임포트·엔트리포인트(`pyproject.toml`)·DI(`Depends`) 경유 참조를 반드시 확인 후 판정 |
 | 표준·외부 API 확인 | `code-researcher` | |
 | ISO 문서 작성·갱신 | `iso-doc-writer` | |
+| 검사 게이트 실행 | `python-check-verifier` | 러너(uv/poetry/.venv) 감지 → `ruff check` → `ruff format --check` → `mypy`(설정 시) → `pytest` 실행·에러 분류 |
+| 보안 관점 리뷰 | `security-reviewer` | 규약 §보안 기본 근거. 시크릿·SQL 조립·`shell=True`·인가 누락·timeout 부재를 도달 경로 실측으로 지적 |
+| 문서-코드 정합성 | `/doc-sync` | 갱신 판정 → `iso-doc-writer` → `doc-traceability-auditor` 독립 감사 |
 
-- `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Python 게이트(`ruff`·`mypy`·`pytest`)는 main session이 직접 실행합니다.
-- Python 전용 검사 에이전트가 필요하면 `cpp-build-verifier`를 원본으로 삼아 명령과 에러 분류만 교체합니다.
+- `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Python 게이트는 `python-check-verifier`가 실행하며, `/code-review` Phase 4에서 언어에 따라 자동 선택됩니다.
 
 ## 가드레일
 

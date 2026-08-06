@@ -87,6 +87,8 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 | 빌드 실패 원인 분석 | `cpp-build-verifier` — 표준 버전 부족 / 툴체인 미지원 / 링크 / vcpkg / 플랫폼으로 원인 분류 |
 | 툴킷·std·외부 API 사용법 확인 | `code-researcher` — 헤더·`Samples/`·공식 문서로 확정하고 출처를 남김(추측 금지 규칙의 실행 수단) |
 | ISO 문서 작성·갱신 | `iso-doc-writer` — 문서 주장을 코드에서 검증하고 `file:line` 근거를 남김 |
+| 보안 관점 리뷰 | `security-reviewer` — 시크릿·SQL/명령 문자열 조립·TLS 검증 비활성화·timeout 부재를 도달 경로 실측으로 지적 |
+| 코드 변경 후 문서 정합성 | `/doc-sync` — 갱신 대상 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 |
 
 - 리뷰 계열 에이전트는 파일 수정 권한이 없습니다. 수정 판정은 main session이 `code-review-author` 지침에 따라 수행합니다.
 - 리뷰 기준의 1순위는 **이 프로젝트의 `docs/CODING_CONVENTION.md`** 입니다. 하네스의 C++ 체크리스트는 그 다음입니다. 규약이 없으면 하네스가 규약 문서 작성을 먼저 제안합니다.

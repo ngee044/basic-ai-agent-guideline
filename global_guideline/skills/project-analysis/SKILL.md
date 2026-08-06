@@ -60,7 +60,7 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
 | `structure-reviewer` | 중복, 모듈 경계, 책임 분리, 추상화 과잉 | 전체 또는 모듈 단위 |
 | `dead-code-hunter` | 데드 코드, 미구현/빈 구현, 미등록 소스, 죽은 분기, 미사용 옵션·의존성 | 전체 |
 | `code-review-reviewer` | 최근 변경(최근 N커밋)의 결함·컨벤션 위반·과한 구현 | 최근 커밋 범위 명시 |
-| `cpp-build-verifier` | 현재 상태에서 빌드가 되는지, 경고 현황 | 프로젝트 루트 |
+| `cpp-build-verifier` / `go-build-verifier` / `python-check-verifier` | 현재 상태에서 빌드·검사 게이트가 통과하는지, 경고 현황 (언어에 맞는 것 선택) | 프로젝트 루트 |
 
 선택: 표준/외부 API 사용이 의심스러운 지점이 있으면 `code-researcher`로 사실 확인.
 

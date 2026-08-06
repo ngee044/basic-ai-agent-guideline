@@ -41,7 +41,7 @@ ls docs/ CLAUDE.md AGENTS.md .clang-format vcpkg.json 2>/dev/null
 
 ## Phase 1 — 병렬 리뷰
 
-**한 메시지에서 Agent를 동시에 호출합니다.** 기본 2개, 조건 충족 시 최대 4개.
+**한 메시지에서 Agent를 동시에 호출합니다.** 기본 2개, 조건 충족 시 최대 5개.
 
 | 에이전트 | 항상 실행 | 역할 |
 |----------|-----------|------|
@@ -49,6 +49,7 @@ ls docs/ CLAUDE.md AGENTS.md .clang-format vcpkg.json 2>/dev/null
 | `structure-reviewer` | ✅ | 중복·모듈 경계·책임 분리·추상화 과잉 |
 | `code-researcher` | 조건부 | 표준/외부 API 동작이 쟁점일 때, 신규 std 기능·라이브러리를 도입했을 때 |
 | `dead-code-hunter` | 조건부 | 신규 클래스·모듈을 추가했거나, 빈 구현/TODO가 diff에 있을 때 |
+| `security-reviewer` | 조건부 | 인증·인가, 외부 입력 파싱, SQL/명령 실행, 시크릿·설정 로딩, 외부 호출을 변경했을 때 |
 
 각 에이전트에게 전달할 프롬프트에 **반드시 포함**할 정보:
 
@@ -74,7 +75,7 @@ main session이 직접 수행합니다.
 
 ## Phase 3 — 대응 (반영 / 반박)
 
-**`~/.claude/agents/code-review-author.md` 를 Read하고 그 지침을 그대로 따릅니다.** main session이 코드 작성 당사자이므로 이 파일은 서브에이전트로 spawn하지 않고 지침서로 사용합니다(대규모 변경을 분담해야 할 때만 서브에이전트로 호출).
+**설치된 `code-review-author.md`(전역 `~/.claude/agents/`, 프로젝트 로컬 설치 시 `<PROJECT_ROOT>/.claude/agents/`)를 Read하고 그 지침을 그대로 따릅니다.** main session이 코드 작성 당사자이므로 이 파일은 서브에이전트로 spawn하지 않고 지침서로 사용합니다(대규모 변경을 분담해야 할 때만 서브에이전트로 호출).
 
 요약하면:
 - 각 finding을 코드로 검증 → **반영 / 부분 반영 / 반박 / 보류** 판정
@@ -87,14 +88,17 @@ main session이 직접 수행합니다.
 
 ## Phase 4 — 검증
 
-1. **포맷**: `.clang-format`이 있으면 변경 파일에 `clang-format -i <파일>` 적용.
-2. **빌드**: `cpp-build-verifier` 에이전트를 호출하거나 main session이 직접 실행합니다.
-   ```bash
-   ./build.sh
-   cd build && ctest --output-on-failure   # 테스트가 있으면
-   ```
-   - **빌드 실패는 리뷰 미완료입니다.** 에러를 해결하거나, 해결 불가 시 로그와 함께 보고합니다.
-   - 전체 빌드가 과도하면 변경 타겟만 빌드하고 그 사실을 명시합니다.
+1. **포맷**: 언어 포매터를 변경 파일에 적용합니다 — C++는 `.clang-format`이 있으면 `clang-format -i <파일>`, Go는 `gofmt -w <파일>`, Python은 `ruff format <파일>`(설정이 있는 경우).
+2. **빌드·검사**: 변경된 언어에 맞는 검증 에이전트를 호출하거나 main session이 직접 실행합니다. 혼합 프로젝트는 변경된 언어별로 각각 실행합니다.
+
+   | 언어 | 에이전트 | 게이트 |
+   |------|----------|--------|
+   | C++ | `cpp-build-verifier` | `./build.sh` → `ctest --output-on-failure` |
+   | Go | `go-build-verifier` | `gofmt` → `go vet` → `golangci-lint`(설정 시) → `go build ./...` → `go test -race ./...` |
+   | Python | `python-check-verifier` | `ruff check` → `ruff format --check` → `mypy`(설정 시) → `pytest` |
+
+   - **게이트 실패는 리뷰 미완료입니다.** 에러를 해결하거나, 해결 불가 시 로그와 함께 보고합니다.
+   - 전체 빌드가 과도하면 변경 타겟(패키지)만 빌드하고 그 사실을 명시합니다.
 3. **회귀 확인**: 변경 모듈에 대응하는 `Samples/`·gtest가 있으면 실행. 외부 인프라(Redis/RabbitMQ/PostgreSQL)가 필요하면 실행하지 않고 명시.
 
 ---
@@ -148,4 +152,4 @@ PR 단위 (origin/main..HEAD, merge-base `abc1234`) — 8파일 +212/-45
 - 서브에이전트는 코드를 수정하지 않습니다(리뷰 에이전트에는 Edit/Write 도구가 없습니다).
 - 리뷰어의 지적을 그대로 옮겨 적는 보고서를 만들지 않습니다. **판정 결과**를 보고합니다.
 - 프로젝트 컨셉 확장이 필요한 지적은 코드를 고치지 말고 사용자에게 논의를 요청합니다.
-- 모델·도구 조정이 필요하면 `~/.claude/agents/*.md`의 frontmatter(`model`, `tools`)를 수정합니다.
+- 모델·도구 조정이 필요하면 설치된 `agents/*.md`(전역 `~/.claude/agents/` 또는 프로젝트 로컬 `.claude/agents/`)의 frontmatter(`model`, `tools`)를 수정합니다.

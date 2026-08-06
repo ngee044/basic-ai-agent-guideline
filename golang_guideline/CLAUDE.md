@@ -116,9 +116,11 @@ monorepo 멀티 서비스 트리 예시(단일 서비스 레이아웃 위에 서
 | 데드 코드·미구현 탐지 | `dead-code-hunter` | 미사용 export·미등록 파일 판정 시 Go 관례(대문자 export, `internal/`) 확인 필요 |
 | 표준·외부 API 확인 | `code-researcher` | |
 | ISO 문서 작성·갱신 | `iso-doc-writer` | |
+| 빌드·검사 게이트 실행 | `go-build-verifier` | `gofmt` → `go vet` → `golangci-lint`(설정 시) → `go build` → `go test -race` 실행·에러 분류 |
+| 보안 관점 리뷰 | `security-reviewer` | 규약 §보안 기본 근거. 시크릿·SQL 조립·인가 누락·timeout 부재를 도달 경로 실측으로 지적 |
+| 문서-코드 정합성 | `/doc-sync` | 갱신 판정 → `iso-doc-writer` → `doc-traceability-auditor` 독립 감사 |
 
-- `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Go 게이트(`gofmt`·`go vet`·`golangci-lint`·`go test -race`)는 main session이 직접 실행합니다.
-- Go 전용 빌드·검사 에이전트가 필요하면 `cpp-build-verifier`를 원본으로 삼아 명령과 에러 분류만 교체합니다.
+- `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Go 게이트는 `go-build-verifier`가 실행하며, `/code-review` Phase 4에서 언어에 따라 자동 선택됩니다.
 
 ## 가드레일
 

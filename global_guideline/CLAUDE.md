@@ -4,13 +4,17 @@
 
 ## 하네스
 
-`~/.claude/agents/`(에이전트 7개)와 `~/.claude/skills/`(스킬 3개)에 공통 하네스를 둔다. 아래 절차는 해당 스킬로 수행한다.
+`~/.claude/agents/`(에이전트 12개)와 `~/.claude/skills/`(스킬 7개)에 공통 하네스를 둔다. 아래 절차는 해당 스킬로 수행한다.
 
 | 목적 | 스킬 |
 |------|------|
 | 프로젝트 분석·개선 task list | `/project-analysis` |
 | 코드 리뷰·검증 | `/code-review` |
 | C++ 프로젝트 생성 | `/cpp-project-init` |
+| 가이드라인 템플릿 배치 | `/guideline-apply` |
+| 문서-코드 정합성 갱신·감사 | `/doc-sync` |
+| MSA 계약 하위호환 검사 | `/msa-contract-check` |
+| 하네스 설치본 동기화 | `/harness-sync` |
 
 에이전트·스킬의 역할과 확장 규칙은 `HARNESS.md`를 참조한다. 하네스 파일 추가·수정은 새 세션에서 반영된다.
 

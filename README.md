@@ -30,12 +30,12 @@
 ```bash
 mkdir -p ~/.claude
 cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
-cp -R global_guideline/agents ~/.claude/agents          # 하네스 에이전트 7개
-cp -R global_guideline/skills ~/.claude/skills          # 하네스 스킬 3개
+cp -R global_guideline/agents ~/.claude/agents          # 하네스 에이전트 12개
+cp -R global_guideline/skills ~/.claude/skills          # 하네스 스킬 7개
 chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
 ```
 
-하네스는 **새 세션에서 로딩**됩니다. 복사 후 세션을 다시 시작하면 `/code-review`, `/project-analysis`, `/cpp-project-init`을 호출할 수 있습니다. 특정 프로젝트에만 적용하려면 같은 구조를 `{{PROJECT_ROOT}}/.claude/` 하위에 둡니다(이때 `.claude/`는 `.gitignore` 대상).
+하네스는 **새 세션에서 로딩**됩니다. 복사 후 세션을 다시 시작하면 `/code-review`, `/project-analysis`, `/cpp-project-init` 등 아래 표의 스킬을 호출할 수 있습니다. 이후 하네스를 수정했을 때의 재동기화는 `/harness-sync`로 수행합니다. 특정 프로젝트에만 적용하려면 같은 구조를 `{{PROJECT_ROOT}}/.claude/` 하위에 둡니다(이때 `.claude/`는 `.gitignore` 대상).
 
 MSA(마이크로서비스) 시스템에 적용할 때는 `msa_guideline/`(공용 MSA 템플릿)과 각 서비스가 사용하는 언어 guideline(`golang_guideline/`, `python_guideline/`, `cpp_guideline/`)을 함께 사용합니다.
 
@@ -75,6 +75,10 @@ MSA(마이크로서비스) 시스템에 적용할 때는 `msa_guideline/`(공용
 | `/code-review` | 변경 코드 리뷰 → 반영/반박 판정 → 빌드 검증 (PR 단위/커밋 단위 자동 판별) |
 | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → `docs/task_list.md` 작성 (코드 수정 없음) |
 | `/cpp-project-init` | clone된 빈 저장소에 C++(CMake + vcpkg) 멀티플랫폼 골격 생성 |
+| `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 → 플레이스홀더 치환 → 잔존 토큰 검증 |
+| `/doc-sync` | 코드 변경 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 |
+| `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트) 하위호환 파괴 검사 + consumer 영향 실측 |
+| `/harness-sync` | 레포 `global_guideline/` ↔ 설치본 `~/.claude/` 비교·동기화 + 문서 정합성 검사 |
 
 | 에이전트 | 용도 |
 | --- | --- |
@@ -85,3 +89,8 @@ MSA(마이크로서비스) 시스템에 적용할 때는 `msa_guideline/`(공용
 | `cpp-build-verifier` | 빌드·테스트 검증 (읽기 전용) |
 | `dead-code-hunter` | 데드 코드·미구현 탐지 (읽기 전용) |
 | `iso-doc-writer` | ISO 문서·task list 작성 (`docs/`만 수정) |
+| `go-build-verifier` | Go 게이트(gofmt·vet·lint·build·test -race) 실행·분류 (읽기 전용) |
+| `python-check-verifier` | Python 게이트(ruff·mypy·pytest) 실행·분류 (읽기 전용) |
+| `doc-traceability-auditor` | ISO 문서 추적성 독립 감사 (읽기 전용) |
+| `security-reviewer` | 시크릿·인젝션·인가 누락·TLS 보안 리뷰 (읽기 전용) |
+| `test-gap-analyzer` | 테스트 갭 분석·TC 후보 제안 (읽기 전용) |

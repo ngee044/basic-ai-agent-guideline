@@ -13,8 +13,8 @@
 ```bash
 mkdir -p ~/.claude
 cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
-cp -R global_guideline/agents ~/.claude/agents          # 에이전트 7개
-cp -R global_guideline/skills ~/.claude/skills          # 스킬 3개
+cp -R global_guideline/agents ~/.claude/agents          # 에이전트 12개
+cp -R global_guideline/skills ~/.claude/skills          # 스킬 7개
 chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
 ```
 
@@ -36,6 +36,10 @@ chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
 | `code-review` | `/code-review` | 추가·수정한 코드를 리뷰하고 반영/반박까지 완료 | 함 (main session이 판정 후) |
 | `project-analysis` | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → 개선 task list 작성 | **안 함** (`docs/`만 작성) |
 | `cpp-project-init` | `/cpp-project-init` | clone된 빈 저장소에 C++ 프로젝트 골격 생성 | 신규 파일 생성 |
+| `guideline-apply` | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 + 플레이스홀더 치환·검증 | 신규 파일 생성 (기존 파일 덮어쓰기 금지) |
+| `doc-sync` | `/doc-sync` | 변경 범위 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 | **안 함** (`docs/`만 갱신) |
+| `msa-contract-check` | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트)의 하위호환 파괴 검사 + consumer 영향 실측 | **안 함** |
+| `harness-sync` | `/harness-sync` | 레포 `global_guideline/` ↔ 설치본 `~/.claude/` 비교·동기화 + 문서 정합성 검사 | 안 함 (하네스 파일 복사만) |
 
 ### 2.1 `/code-review`
 
@@ -44,7 +48,7 @@ sequenceDiagram
     participant M as main session
     participant R as code-review-reviewer
     participant S as structure-reviewer
-    participant B as cpp-build-verifier
+    participant B as 언어별 verifier
     M->>M: 범위 판별 (PR 단위 / 커밋 단위) + 규약 로드
     par 병렬 리뷰
         M->>R: diff 범위 + 규약 + 변경 의도
@@ -60,13 +64,14 @@ sequenceDiagram
 ```
 
 - **범위 판별**: 작업 브랜치 ≠ 기본 브랜치 → PR 단위(`merge-base..HEAD` + 미커밋 변경). 기본 브랜치에서 작업 → 커밋 단위(미커밋 변경, 없으면 `HEAD` 커밋).
-- 조건부 추가 에이전트: 표준/외부 API가 쟁점이면 `code-researcher`, 신규 클래스·빈 구현이 있으면 `dead-code-hunter`.
+- 조건부 추가 에이전트: 표준/외부 API가 쟁점이면 `code-researcher`, 신규 클래스·빈 구현이 있으면 `dead-code-hunter`, 인증·입력 처리·시크릿·외부 호출 변경이면 `security-reviewer`.
+- 빌드 게이트(Phase 4)는 언어로 분기합니다: C++ → `cpp-build-verifier`, Go → `go-build-verifier`, Python → `python-check-verifier`. 혼합 프로젝트는 언어별로 각각 실행합니다.
 - 리뷰 후 **지침서(`code-review-author`) 적용 → 재실행 더블체크**가 전역 지침의 검증 절차입니다.
 
 ### 2.2 `/project-analysis`
 
 1. **컨셉 파악** — README·docs·CMake·진입점·커밋 흐름을 읽고 3~6줄로 요약해 **사용자 확인을 먼저 받습니다**(컨셉 오인 시 이후 판정 전부 무효).
-2. **병렬 점검** — `structure-reviewer`, `dead-code-hunter`, `code-review-reviewer`(최근 커밋), `cpp-build-verifier`.
+2. **병렬 점검** — `structure-reviewer`, `dead-code-hunter`, `code-review-reviewer`(최근 커밋), 언어별 verifier(`cpp-build-verifier`/`go-build-verifier`/`python-check-verifier`).
 3. **판정** — 실제 시나리오 여부·컨셉 정합성·비용/위험을 확인해 P0(동작하지 않는 기능) ~ P3(정리)로 분류.
 4. **산출** — `docs/project_analysis.md`, `docs/task_list.md`. 컨셉 확장이 필요한 항목은 task가 아니라 **"사용자 논의 필요"** 로 분리.
 
@@ -79,6 +84,22 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 - 규칙: 루트에는 `build.sh`만 두고, 나머지 실행 스크립트는 `scripts/` 하위.
 - `.gitignore`에 `docs/`, `CLAUDE.md`, `.claude/`, `.codex/` 포함 → 문서·지침은 로컬 전용.
 - ISO 문서(SRS/SAD/STP/RTM/SPR)는 **생성 시점에 만들지 않습니다.** 요구사항 없는 빈 문서는 과한 산출물이므로, 요구사항 확정 후 `iso-doc-writer`로 작성합니다.
+
+### 2.4 `/guideline-apply`
+
+대상 프로젝트의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`)해 해당 guideline 3종을 배치하고(`CLAUDE.md` 루트, 규약 2종 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. `.gitignore`에 `docs/`·`CLAUDE.md`를 추가(전역 지침 규칙)하며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
+
+### 2.5 `/doc-sync`
+
+변경 diff를 유형별로 판정(인터페이스 → SAD·RTM, 결함 수정 → SPR 등)해 갱신 대상 문서를 정한 뒤 `iso-doc-writer`로 갱신하고, **`doc-traceability-auditor`로 독립 감사**해 더블체크합니다(작성자·감사자 분리). 감사 → 재수정 루프는 1회로 제한합니다. 갱신 대상이 없으면 없다고 보고하고 종료합니다 — 불필요한 문서를 만들지 않습니다.
+
+### 2.6 `/msa-contract-check`
+
+provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oasdiff`(OpenAPI)로 하위호환 파괴를 검사하고, 도구 부재·암묵 계약은 판정표 기반 수동 대조로 폴백합니다. 파괴적 변경마다 consumer 사용처를 grep으로 실측합니다. consumer 경로가 없으면 "영향 미검증"으로 보고합니다(통과 표기 금지). `msa_guideline/ISO_MSA_CONVENTION.md` 계약 검사 절의 실행 수단입니다.
+
+### 2.7 `/harness-sync`
+
+레포 `global_guideline/` ↔ 설치본 `~/.claude/` 차이를 3분류(레포에만 / 내용 다름 / 홈에만)로 제시하고, 기본 방향 **레포 → 홈**으로 복사합니다. 홈에만 있거나 홈이 더 최신인 파일은 사용자 확인 후 처리합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
 
 ---
 
@@ -93,6 +114,11 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 | `cpp-build-verifier` | 빌드 실행·에러 분류(표준 버전 부족/툴체인 미지원/링크/vcpkg/플랫폼)·ctest | **없음** |
 | `dead-code-hunter` | 데드 코드·빈 구현·미정의 심볼·미등록 소스·죽은 분기·미사용 의존성 | **없음** |
 | `iso-doc-writer` | SRS/SAD/STP/RTM/SPR·task list 작성. 문서 주장을 코드에서 검증 | `docs/`만 |
+| `go-build-verifier` | Go 게이트(gofmt → vet → golangci-lint(설정 시) → build → test -race) 실행·에러 분류. 모듈 상태 변경 명령(`go mod tidy` 등)은 필요성만 보고 | **없음** |
+| `python-check-verifier` | Python 게이트(ruff check → format --check → mypy(설정 시) → pytest) 실행·에러 분류. 러너(uv/poetry/.venv) 자동 감지 | **없음** |
+| `doc-traceability-auditor` | RTM 정·역방향 링크, 유령/누락 컴포넌트, 문서 신선도 감사. `iso-doc-writer`(작성자)와 분리된 독립 감사자 | **없음** |
+| `security-reviewer` | 시크릿·인젝션·인가 누락·민감정보 로깅·timeout·TLS. 규약 보안 절 근거 + 도달 경로 실측, 이론상 취약점 미보고 | **없음** |
+| `test-gap-analyzer` | 변경 코드 ↔ 테스트 부재 지점 실측, STP/RTM 테스트 칸 대조, TC 후보 제안. 트리비얼 테스트 요구 금지 | **없음** |
 
 설계 원칙:
 
@@ -108,14 +134,19 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 | 에이전트/스킬 | C++ | Go | Python | 비고 |
 |---------------|-----|----|--------|------|
-| `/code-review` | ✅ | ✅ | ✅ | 규약 판단은 프로젝트 `docs/CODING_CONVENTION.md` 기준. C++ 특화 체크리스트는 C++ 파일에만 적용 |
+| `/code-review` | ✅ | ✅ | ✅ | 규약 판단은 프로젝트 `docs/CODING_CONVENTION.md` 기준. 빌드 게이트(Phase 4)는 언어별 verifier로 분기 |
 | `/project-analysis` | ✅ | ✅ | ✅ | 언어 무관 (구조·중복·데드 코드·문서 정합성) |
+| `/doc-sync`, `/guideline-apply`, `/harness-sync` | ✅ | ✅ | ✅ | 언어 무관 |
+| `/msa-contract-check` | ✅ | ✅ | ✅ | 계약 파일(proto/OpenAPI/이벤트 스키마) 기준 — 언어 무관 |
 | `/cpp-project-init` | ✅ | ❌ | ❌ | C++ 전용 |
 | `code-review-reviewer` | ✅ | ✅ | ✅ | 수명/동시성/Asio 체크리스트는 C++ 전용 항목 |
-| `structure-reviewer`, `dead-code-hunter`, `code-researcher`, `code-review-author`, `iso-doc-writer` | ✅ | ✅ | ✅ | 언어 무관 |
-| `cpp-build-verifier` | ✅ | ❌ | ❌ | Go/Python은 각 언어 게이트(`go vet`·`go test -race` / `ruff`·`mypy`·`pytest`)를 main session이 직접 실행 |
+| `structure-reviewer`, `dead-code-hunter`, `code-researcher`, `code-review-author`, `iso-doc-writer`, `doc-traceability-auditor`, `test-gap-analyzer` | ✅ | ✅ | ✅ | 언어 무관 |
+| `security-reviewer` | ✅ | ✅ | ✅ | 언어별 탐지 패턴 내장 (Go/Python/C++) |
+| `cpp-build-verifier` | ✅ | ❌ | ❌ | C++ 전용 |
+| `go-build-verifier` | ❌ | ✅ | ❌ | Go 전용 |
+| `python-check-verifier` | ❌ | ❌ | ✅ | Python 전용 |
 
-Go/Python 전용 빌드 검증 에이전트가 필요해지면 `cpp-build-verifier`를 원본으로 삼아 명령·에러 분류만 교체합니다.
+다른 언어(예: TypeScript)의 검증 에이전트가 필요해지면 `go-build-verifier`/`python-check-verifier`를 원본으로 삼아 명령·에러 분류만 교체합니다.
 
 ---
 
@@ -174,3 +205,9 @@ user-invocable: true
 | 툴킷 포함 빌드 | CppToolkit 전체 의존성 빌드는 수십 분이 걸려 미검증입니다(Logger API는 헤더로 확인) |
 | Windows | `scripts/build.bat`는 문법 확인만 했고 실제 실행은 미검증입니다 |
 | 세션 로딩 | 하네스 파일 추가·수정은 새 세션에서 반영됩니다 |
+
+**미검증 (2026-08-06 추가분)**
+
+- 신규 에이전트 5종(`go-build-verifier`, `python-check-verifier`, `doc-traceability-auditor`, `security-reviewer`, `test-gap-analyzer`)과 신규 스킬 4종(`guideline-apply`, `doc-sync`, `msa-contract-check`, `harness-sync`)은 파일 규약(파일/디렉터리명 = frontmatter `name`, 리뷰·감사·검증 계열 Edit/Write 제외)만 확인했고, **실제 프로젝트에서의 실행은 미검증**입니다.
+- `/msa-contract-check`가 사용하는 `buf`·`oasdiff`는 이 머신(macOS arm64)에 **미설치 상태로 확인**했습니다(`command -v` 0건). 도구 부재 시 스킬은 수동 대조로 폴백합니다.
+- `golangci-lint`도 이 머신에 미설치 — `go-build-verifier`는 설정 파일이 없으면 해당 게이트를 "미실행"으로 보고하도록 되어 있습니다.
