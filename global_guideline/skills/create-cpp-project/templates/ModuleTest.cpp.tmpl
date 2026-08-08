@@ -1,0 +1,41 @@
+#include <gtest/gtest.h>
+
+#include "{{MODULE_NAME}}.h"
+
+using namespace {{MODULE_NAMESPACE}};
+
+// ctest 는 이 스위트명(<대상>Test)에 매칭한다. 소스 파일명(Test<대상>)이 아니다.
+class {{MODULE_NAME}}Test : public ::testing::Test
+{
+protected:
+	{{MODULE_NAME}}Test(void) = default;
+};
+
+TEST_F({{MODULE_NAME}}Test, StartSucceedsOnce)
+{
+	{{MODULE_NAME}} target("test-{{MODULE_NAME}}");
+
+	EXPECT_EQ(target.title(), "test-{{MODULE_NAME}}");
+	EXPECT_TRUE(target.start().has_value());
+}
+
+TEST_F({{MODULE_NAME}}Test, StartTwiceReportsError)
+{
+	{{MODULE_NAME}} target;
+
+	ASSERT_TRUE(target.start().has_value());
+
+	auto second = target.start();
+	ASSERT_FALSE(second.has_value());
+	EXPECT_NE(second.error().find("already running"), std::string::npos);
+}
+
+TEST_F({{MODULE_NAME}}Test, StopIsIdempotent)
+{
+	{{MODULE_NAME}} target;
+
+	EXPECT_TRUE(target.stop().has_value());
+	ASSERT_TRUE(target.start().has_value());
+	EXPECT_TRUE(target.stop().has_value());
+	EXPECT_TRUE(target.stop().has_value());
+}

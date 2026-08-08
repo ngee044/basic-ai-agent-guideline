@@ -1,0 +1,52 @@
+# Repository Guidelines
+
+{{PROJECT_TITLE}} — 도구 중립적 저장소 안내. 상세 지침은 `CLAUDE.md`, 코드 규약 SSOT는 `docs/CODING_CONVENTION.md` 입니다. 이 파일은 `.gitignore` 대상입니다.
+
+## Project Structure & Module Organization
+
+**Modular Architecture**(모듈 단위로 분리된 구조) / **Component-Based Architecture**(기능 컴포넌트 중심 구조). 최상위 디렉터리 1개 = CMake 타겟 1개 = 기능 컴포넌트 1개.
+
+```
+{{TREE_BLOCK}}
+```
+
+헤더와 소스는 같은 디렉터리에 둡니다(`include/` 분리 없음). 소비자는 `target_include_directories(... PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})` 덕분에 디렉터리 접두사 없이 `#include "<Module>.h"` 로 씁니다.
+
+## Build, Test, and Development Commands
+
+```bash
+git submodule update --init --recursive
+./build.sh                 # Release (build/out, build/lib)
+./build.sh -d -c           # 클린 Debug 빌드
+./test.sh                  # 검증 단일 진입점
+ctest --test-dir build --output-on-failure --no-tests=error
+```
+
+vcpkg 탐색 순서: `$VCPKG_ROOT` → `~/vcpkg` → `/opt/vcpkg` → `/usr/local/vcpkg` → `../vcpkg` → `../../vcpkg`.
+
+## Coding Style & Naming
+
+- 탭 들여쓰기, Allman 중괄호, 170 컬럼 — `.clang-format` 이 강제합니다.
+- `#pragma once`, PascalCase 파일·클래스, snake_case 함수·변수, 멤버 변수 후행 밑줄.
+- 후행 반환 타입, 무인자 `(void)`, 오류는 `std::expected<T, std::string>`.
+- 검사: `clang-format --dry-run --Werror $(git ls-files '*.h' '*.cpp')`
+- 상세: `docs/CODING_CONVENTION.md`
+
+## Testing Guidelines
+
+- GoogleTest. 파일은 `Tests/Test<대상>.cpp`, gtest 스위트명은 `<대상>Test`.
+- `ctest -R` 은 스위트명에 매칭합니다(파일명 아님). 이름 목록은 `./test.sh --list`.
+- `--no-tests=error` 를 항상 붙입니다 — 없으면 0건 매칭이 통과로 집계됩니다.
+- 테스트는 실행 파일이 아니라 `{{MAIN_TARGET}}Lib` 를 링크합니다.
+
+## Commit & PR Guidelines
+
+- 커밋 메시지는 짧은 명령형. 한국어/영어 혼용 허용.
+- **커밋·PR 생성은 사용자가 직접 수행합니다.** 에이전트는 만들지 않습니다.
+- PR은 `.github/PULL_REQUEST_TEMPLATE.md` 체크리스트(빌드·테스트·포맷·문서)를 채웁니다.
+
+## Security & Configuration Tips
+
+- 시크릿을 소스·설정 파일·로그에 넣지 않습니다. 접속 정보는 환경변수로 주입합니다.
+- 설정은 실행 파일과 같은 디렉터리의 `{{CONFIG_FILE}}`(camelCase 키)에서 읽습니다.
+- 외부 호출에는 타임아웃을 지정합니다.

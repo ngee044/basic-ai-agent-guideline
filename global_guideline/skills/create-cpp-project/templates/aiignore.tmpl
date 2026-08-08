@@ -1,0 +1,59 @@
+# AI 도구(.claudeignore / .codexignore / .cursorignore)용 무시 목록.
+# .gitignore 와의 차이: docs/ · CLAUDE.md · AGENTS.md 를 제외하지 않는다.
+# 커밋은 하지 않지만 에이전트는 이 문서들을 읽어야 한다.
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+CMakeLists.txt.user
+CTestTestfile.cmake
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+Makefile
+Testing/
+_deps/
+CMakeUserPresets.json
+
+# Build outputs
+build/
+build-*/
+out/
+dist/
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.pdb
+*.ilk
+
+# vcpkg
+vcpkg_installed/
+vcpkg/installed/
+vcpkg/downloads/
+.vcpkg-root
+
+# IDE / editor
+.vscode/
+.idea/
+.history/
+.cache/
+*.code-workspace
+*.swp
+*.swo
+
+# Runtime artifacts
+logs/
+tmp/
+temp/
+*.log
+*.tmp
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db

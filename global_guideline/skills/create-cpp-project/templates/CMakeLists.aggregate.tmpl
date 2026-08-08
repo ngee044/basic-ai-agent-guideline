@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION {{CMAKE_MIN}})
+
+# 집계 디렉터리. 자체 타겟을 만들지 않고, 하위 모듈이 공통으로 쓰는 외부 의존만
+# 선언한 뒤 모듈을 추가한다.
+{{AGGREGATE_FIND_PACKAGE_BLOCK}}
+
+{{AGGREGATE_SUBDIRECTORY_BLOCK}}

@@ -58,6 +58,9 @@ buf breaking <proto 디렉터리> --against ".git#ref=$BASE"
 **OpenAPI (oasdiff)** — base 판본을 git에서 추출해 비교:
 
 ```bash
+# 임시 위치: 세션 scratchpad가 있으면 사용, 없으면 mktemp로 생성
+SCRATCHPAD="${SCRATCHPAD:-$(mktemp -d /tmp/msa-contract.XXXXXX)}"
+
 git show $BASE:<path/openapi.yaml> > "$SCRATCHPAD/base-openapi.yaml"
 oasdiff breaking "$SCRATCHPAD/base-openapi.yaml" <path/openapi.yaml>
 ```

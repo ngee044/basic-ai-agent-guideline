@@ -14,8 +14,9 @@
 mkdir -p ~/.claude
 cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
 cp -R global_guideline/agents ~/.claude/agents          # 에이전트 12개
-cp -R global_guideline/skills ~/.claude/skills          # 스킬 7개
+cp -R global_guideline/skills ~/.claude/skills          # 스킬 8개
 chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
+chmod +x ~/.claude/skills/create-cpp-project/scripts/verify_project.sh
 ```
 
 | 항목 | 배치 경로 | 비고 |
@@ -35,7 +36,8 @@ chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
 |------|------|------|-----------|
 | `code-review` | `/code-review` | 추가·수정한 코드를 리뷰하고 반영/반박까지 완료 | 함 (main session이 판정 후) |
 | `project-analysis` | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → 개선 task list 작성 | **안 함** (`docs/`만 작성) |
-| `cpp-project-init` | `/cpp-project-init` | clone된 빈 저장소에 C++ 프로젝트 골격 생성 | 신규 파일 생성 |
+| `cpp-project-init` | `/cpp-project-init` | clone된 빈 저장소에 C++ **최소 골격**(`src/` 단일 실행 파일) 생성 | 신규 파일 생성 |
+| `create-cpp-project` | `/create-cpp-project` | 실측 규약 기반 C++ 프로젝트 생성. 아키타입(app/modular-app/library) 선택 + 모듈 분리 + `…Lib` 테스트 분리 + `test.sh`/docker/CI 선택 | 신규 파일 생성 |
 | `guideline-apply` | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 + 플레이스홀더 치환·검증 | 신규 파일 생성 (기존 파일 덮어쓰기 금지) |
 | `doc-sync` | `/doc-sync` | 변경 범위 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 | **안 함** (`docs/`만 갱신) |
 | `msa-contract-check` | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트)의 하위호환 파괴 검사 + consumer 영향 실측 | **안 함** |
@@ -85,19 +87,44 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 - `.gitignore`에 `docs/`, `CLAUDE.md`, `.claude/`, `.codex/` 포함 → 문서·지침은 로컬 전용.
 - ISO 문서(SRS/SAD/STP/RTM/SPR)는 **생성 시점에 만들지 않습니다.** 요구사항 없는 빈 문서는 과한 산출물이므로, 요구사항 확정 후 `iso-doc-writer`로 작성합니다.
 
-### 2.4 `/guideline-apply`
+### 2.4 `/create-cpp-project`
+
+`/cpp-project-init` 이 "최소 골격"이라면 이 스킬은 **사용자의 실제 포트폴리오 프로젝트 규약을 그대로 재현**합니다. 템플릿을 창작하지 않고 `~/yirang-fs-queue`(2026-08-05) · `~/CppToolkit`(2026-08-03, 메인 포트폴리오) · `~/yirang-taskforge`(2026-07-28) · `~/yirang-onnx`(2026-07-21)에서 원문을 추출했으며, 근거는 `references/conventions.md`에 `파일:줄` 로 남습니다. 규약이 갈리면 최신 프로젝트를 우선합니다.
+
+아키타입 3종(원본 프로젝트):
+
+| 아키타입 | 원본 | 구성 |
+|----------|------|------|
+| `app` | yirang-taskforge | 실행 파일 1개 (`Main/`) |
+| `modular-app` (기본) | yirang-fs-queue | 집계 라이브러리 + 실행 파일 + `Samples/` + `Tests/` |
+| `library` | CppToolkit | 모듈별 `option()` 로 on/off 하는 라이브러리 묶음 + `Samples/` |
+
+구조 명칭을 **Modular Architecture**(모듈 단위로 분리된 구조) / **Component-Based Architecture**(기능 컴포넌트 중심 구조)로 고정하고, 이를 `docs/ARCHITECTURE_STYLE.md`로 문서화합니다. 폴더 구조를 "오케스트레이션 패턴"이라고 부르지 않습니다(그 용어는 서비스 간 조정·워크플로우 제어를 가리키므로 구조 이름으로는 과장). 런타임 작업 조정을 설명할 때만 `orchestration`을 씁니다.
+
+핵심 규약(전부 실측):
+
+- 최상위(또는 집계 디렉터리 하위) 디렉터리 1개 = CMake 타겟 1개 = 기능 컴포넌트 1개. 헤더·소스 동거, `include/` 없음, `target_include_directories(... PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})` → flat include.
+- 실행 파일은 `main.cpp` 만 컴파일하고 나머지는 `<Target>Lib`(STATIC)으로 분리 → `Tests/` 가 이를 링크.
+- 소스 명시 나열(`file(GLOB)` 금지), 출력 `build/out`·`build/lib`, 리소스는 POST_BUILD `copy_if_different`.
+- vcpkg manifest(`builtin-baseline` + `dependencies`), 툴체인은 `build.sh` 가 6경로 탐색해 주입, macOS는 SDK 프로브 + `custom-triplets/arm64-osx.cmake` 의 `SDKROOT` 릴레이.
+- 오류는 `std::expected<T, std::string>`(CppToolkit API와 일치), 후행 반환 타입, `(void)` 명시, 멤버 `member_`, 탭 + Allman + 170컬럼.
+- `find_package` 는 **링크하는 디렉터리마다** 호출합니다. IMPORTED 타겟은 디렉터리 스코프이며, 형제 디렉터리에서 한 호출은 보이지 않습니다(이 스킬 검증 중 실제로 configure 실패로 재현).
+
+`scripts/verify_project.sh` 가 빌드 전에 12개 정적 검사(잔존 토큰, `.clang-format` 유효성, GLOB, CMake 탭 들여쓰기, `add_subdirectory` 대상 실재, 소스 목록 실재, 셸 문법, 실행 권한, JSON 유효성, `.gitignore` 필수 항목, `Tests` 등록 정합성, overlay triplet)를 돌립니다. 이후 `./build.sh` + `ctest --no-tests=error` + `clang-format --dry-run --Werror` 가 완료 조건입니다.
+
+### 2.5 `/guideline-apply`
 
 대상 프로젝트의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`)해 해당 guideline 3종을 배치하고(`CLAUDE.md` 루트, 규약 2종 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. `.gitignore`에 `docs/`·`CLAUDE.md`를 추가(전역 지침 규칙)하며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
 
-### 2.5 `/doc-sync`
+### 2.6 `/doc-sync`
 
 변경 diff를 유형별로 판정(인터페이스 → SAD·RTM, 결함 수정 → SPR 등)해 갱신 대상 문서를 정한 뒤 `iso-doc-writer`로 갱신하고, **`doc-traceability-auditor`로 독립 감사**해 더블체크합니다(작성자·감사자 분리). 감사 → 재수정 루프는 1회로 제한합니다. 갱신 대상이 없으면 없다고 보고하고 종료합니다 — 불필요한 문서를 만들지 않습니다.
 
-### 2.6 `/msa-contract-check`
+### 2.7 `/msa-contract-check`
 
 provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oasdiff`(OpenAPI)로 하위호환 파괴를 검사하고, 도구 부재·암묵 계약은 판정표 기반 수동 대조로 폴백합니다. 파괴적 변경마다 consumer 사용처를 grep으로 실측합니다. consumer 경로가 없으면 "영향 미검증"으로 보고합니다(통과 표기 금지). `msa_guideline/ISO_MSA_CONVENTION.md` 계약 검사 절의 실행 수단입니다.
 
-### 2.7 `/harness-sync`
+### 2.8 `/harness-sync`
 
 레포 `global_guideline/` ↔ 설치본 `~/.claude/` 차이를 3분류(레포에만 / 내용 다름 / 홈에만)로 제시하고, 기본 방향 **레포 → 홈**으로 복사합니다. 홈에만 있거나 홈이 더 최신인 파일은 사용자 확인 후 처리합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
 
@@ -138,7 +165,7 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 | `/project-analysis` | ✅ | ✅ | ✅ | 언어 무관 (구조·중복·데드 코드·문서 정합성) |
 | `/doc-sync`, `/guideline-apply`, `/harness-sync` | ✅ | ✅ | ✅ | 언어 무관 |
 | `/msa-contract-check` | ✅ | ✅ | ✅ | 계약 파일(proto/OpenAPI/이벤트 스키마) 기준 — 언어 무관 |
-| `/cpp-project-init` | ✅ | ❌ | ❌ | C++ 전용 |
+| `/cpp-project-init`, `/create-cpp-project` | ✅ | ❌ | ❌ | C++ 전용 |
 | `code-review-reviewer` | ✅ | ✅ | ✅ | 수명/동시성/Asio 체크리스트는 C++ 전용 항목 |
 | `structure-reviewer`, `dead-code-hunter`, `code-researcher`, `code-review-author`, `iso-doc-writer`, `doc-traceability-auditor`, `test-gap-analyzer` | ✅ | ✅ | ✅ | 언어 무관 |
 | `security-reviewer` | ✅ | ✅ | ✅ | 언어별 탐지 패턴 내장 (Go/Python/C++) |
@@ -194,13 +221,16 @@ user-invocable: true
 **검증됨 (macOS arm64, Apple clang 16, cmake 4.3.4, clang-format 22.1.8)**
 
 - `/cpp-project-init` 툴킷 미포함 판본: `./build.sh` 성공 → 실행 성공 → `ctest 1/1 통과` → 링크 경고 0 → 생성 소스가 `.clang-format`과 일치.
+- `/create-cpp-project` `modular-app` 아키타입 · 툴킷 미포함 · 의존성 `nlohmann-json`+`gtest` 판본: `scripts/verify_project.sh` 12/12 통과 → `clang-format --dry-run --Werror` 위반 0 → `./build.sh --test` 성공(vcpkg가 두 포트 설치, 8타겟 빌드) → 컴파일·링크 경고 0 → `ctest --no-tests=error` 3/3 통과 → 실행 파일이 설정 JSON 값 변경을 반영하고 잘못된 값은 `std::expected` 오류 경로로 `exit 1`. 나머지 아키타입·툴킷 포함 판본·docker·CI는 **미검증**이며 `skills/create-cpp-project/references/conventions.md` §4에 구분해 기록했습니다.
 - macOS SDK 프로브 필요성: 기본 SDK(`MacOSX26.x`)는 Apple clang 16과 비호환(`__builtin_ctzg` 미정의)이라 `gtest` 포트 소스 빌드가 실패합니다. `build.sh`의 SDK 프로브 + `custom-triplets/arm64-osx.cmake`(`SDKROOT` 전달)가 이를 해결합니다.
 
 **제약**
 
 | 항목 | 내용 |
 |------|------|
-| `Standard: c++23` | clang-format이 받지 않는 값입니다. 지정하면 **`.clang-format` 전체가 무시되어 포맷팅이 무동작**합니다. `Standard: Latest`를 사용합니다 |
+| `Standard: c++23` | clang-format이 받지 않는 값입니다(clang-format 22.1.8에서 `unknown enumerated scalar`로 실측). 지정하면 **`.clang-format` 전체가 무시되어 포맷팅이 무동작**합니다. `Standard: Latest`를 사용합니다. `~/yirang-taskforge/.clang-format:39`와 3개 프로젝트의 규약 문서가 이 값을 쓰고 있어, 복사할 때 반드시 교정해야 합니다 |
+| `find_package` 스코프 | `find_package`가 만드는 IMPORTED 타겟은 **호출한 디렉터리와 그 하위에서만** 보입니다. 형제 디렉터리에서 한 호출은 보이지 않아 `target was not found`로 configure가 실패합니다. 링크하는 디렉터리마다 호출해야 합니다(`/create-cpp-project` 검증 중 실제로 재현) |
+| `GTest::gtest` + `gtest_main` | 함께 링크하면 `gtest_main`이 `gtest`를 전이적으로 링크하므로 `ld: ignoring duplicate libraries: libgtest.a` 경고가 납니다. `GTest::gtest_main`만 지정합니다 |
 | 1분 타임아웃 질문 | `AskUserQuestion`은 응답 대기형이라 자동 진행을 강제할 수 없습니다. 기본값을 첫 옵션으로 두고, 엄격한 60초가 필요하면 `skills/cpp-project-init/scripts/ask_submodule.sh`(macOS `osascript`, 무응답 시 `yes`)를 사용합니다 |
 | 툴킷 포함 빌드 | CppToolkit 전체 의존성 빌드는 수십 분이 걸려 미검증입니다(Logger API는 헤더로 확인) |
 | Windows | `scripts/build.bat`는 문법 확인만 했고 실제 실행은 미검증입니다 |

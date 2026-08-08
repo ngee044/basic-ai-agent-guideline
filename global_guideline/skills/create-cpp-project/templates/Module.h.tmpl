@@ -1,0 +1,23 @@
+#pragma once
+
+#include <expected>
+#include <string>
+
+namespace {{MODULE_NAMESPACE}}
+{
+	class {{MODULE_NAME}}
+	{
+	public:
+		{{MODULE_NAME}}(const std::string& title = "{{MODULE_NAME}}");
+		virtual ~{{MODULE_NAME}}(void);
+
+		auto title(void) const -> const std::string&;
+
+		auto start(void) -> std::expected<void, std::string>;
+		auto stop(void) -> std::expected<void, std::string>;
+
+	private:
+		bool running_;
+		std::string title_;
+	};
+} // namespace {{MODULE_NAMESPACE}}

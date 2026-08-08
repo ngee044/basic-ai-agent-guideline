@@ -30,7 +30,7 @@ ls docs/ CLAUDE.md AGENTS.md .clang-format vcpkg.json 2>/dev/null
    - 현재 브랜치 ≠ 기본 브랜치 → **PR 단위**: `merge-base(origin/<default>, HEAD)..HEAD` + 미커밋 변경 + 미추적 신규 파일
    - 현재 브랜치 == 기본 브랜치 → **커밋 단위**: 미커밋 변경이 있으면 그것, 없으면 `HEAD` 커밋
    - PR이 이미 열려 있으면 `gh pr view --json number,title,body,url,baseRefName` 로 의도를 확인합니다.
-2. **규약 확인**: `docs/code_convention.md`, `docs/module_usage_guide.md`, `CLAUDE.md`/`AGENTS.md`, `.clang-format`, `CMAKE_CXX_STANDARD`.
+2. **규약 확인**: 코드 규약 문서는 프로젝트마다 이름이 다르므로 우선순위대로 탐색합니다 — `docs/CODING_CONVENTION.md`(하네스 표준: `/guideline-apply`·`/create-cpp-project` 생성명) → `docs/CODE_CONVENTIONS.md`(yirang-fs-queue) → `docs/code_convention.md`(CppToolkit). 추가로 `docs/module_usage_guide.md`, `CLAUDE.md`/`AGENTS.md`, `.clang-format`, `CMAKE_CXX_STANDARD`.
    - 규약 문서가 없으면 사용자에게 **코드 규약 문서 작성**을 제안하고, 이번 리뷰는 주변 코드의 실제 관례를 기준으로 진행합니다.
 3. **변경 규모 확인**: 파일 수·라인 수가 매우 크면(예: 30파일 초과) 리뷰를 모듈 단위로 쪼갤지 사용자에게 확인합니다.
 4. 변경이 전혀 없으면 그 사실을 보고하고 종료합니다(빈 리뷰 보고서를 만들지 않습니다).

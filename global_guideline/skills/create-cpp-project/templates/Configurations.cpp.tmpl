@@ -1,0 +1,54 @@
+#include "Configurations.h"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <format>
+#include <fstream>
+
+namespace {{MODULE_NAMESPACE}}
+{
+	Configurations::Configurations(const std::string& file_path) : file_path_(file_path), log_level_("Information"), worker_count_(4) {}
+
+	auto Configurations::load(void) -> std::expected<void, std::string>
+	{
+		if (!std::filesystem::exists(file_path_))
+		{
+			return {};
+		}
+
+		std::ifstream stream(file_path_);
+		if (!stream.is_open())
+		{
+			return std::unexpected(std::format("cannot open configuration file: {}", file_path_));
+		}
+
+		// nlohmann::json 은 파싱 실패 시 예외를 던진다. 서드파티 경계에서만 잡아
+		// 오류 값으로 변환한다.
+		nlohmann::json document;
+		try
+		{
+			stream >> document;
+		}
+		catch (const nlohmann::json::exception& exception)
+		{
+			return std::unexpected(std::format("cannot parse configuration file {}: {}", file_path_, exception.what()));
+		}
+
+		log_level_ = document.value("logLevel", log_level_);
+		worker_count_ = document.value("workerCount", worker_count_);
+
+		if (worker_count_ == 0)
+		{
+			return std::unexpected("workerCount must be greater than 0");
+		}
+
+		return {};
+	}
+
+	auto Configurations::file_path(void) const -> const std::string& { return file_path_; }
+
+	auto Configurations::log_level(void) const -> const std::string& { return log_level_; }
+
+	auto Configurations::worker_count(void) const -> uint16_t { return worker_count_; }
+} // namespace {{MODULE_NAMESPACE}}

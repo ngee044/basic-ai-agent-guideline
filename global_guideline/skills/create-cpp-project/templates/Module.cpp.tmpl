@@ -1,0 +1,36 @@
+#include "{{MODULE_NAME}}.h"
+
+#include <format>
+
+namespace {{MODULE_NAMESPACE}}
+{
+	{{MODULE_NAME}}::{{MODULE_NAME}}(const std::string& title) : running_(false), title_(title) {}
+
+	{{MODULE_NAME}}::~{{MODULE_NAME}}(void) { stop(); }
+
+	auto {{MODULE_NAME}}::title(void) const -> const std::string& { return title_; }
+
+	auto {{MODULE_NAME}}::start(void) -> std::expected<void, std::string>
+	{
+		if (running_)
+		{
+			return std::unexpected(std::format("{} is already running", title_));
+		}
+
+		running_ = true;
+
+		return {};
+	}
+
+	auto {{MODULE_NAME}}::stop(void) -> std::expected<void, std::string>
+	{
+		if (!running_)
+		{
+			return {};
+		}
+
+		running_ = false;
+
+		return {};
+	}
+} // namespace {{MODULE_NAMESPACE}}

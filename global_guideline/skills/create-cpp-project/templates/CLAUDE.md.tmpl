@@ -1,0 +1,76 @@
+# CLAUDE.md
+
+{{PROJECT_TITLE}} — Claude Code 작업 지침. 이 파일은 `.gitignore` 대상(로컬 전용)입니다.
+
+## 프로젝트
+
+{{PROJECT_SUMMARY}}
+
+- 아키타입: `{{ARCHETYPE}}`
+- 언어 표준: C++23 (`CMAKE_CXX_STANDARD 23`)
+- 빌드: CMake {{CMAKE_MIN}}+ / Ninja / vcpkg manifest
+- 공통 라이브러리: {{TOOLKIT_NOTE}}
+- 외부 인프라: {{INFRA_NOTE}}
+
+## 구조
+
+**Modular Architecture**(모듈 단위로 분리된 구조) / **Component-Based Architecture**(기능 컴포넌트 중심 구조)입니다. 이 구조를 "오케스트레이션 패턴"이라고 부르지 마십시오 — 그 용어는 서비스 간 조정·워크플로우 제어를 가리키며 폴더 구조 이름으로는 과장입니다. 런타임 작업 조정을 설명할 때만 `orchestration` 을 씁니다. 근거와 상세 규칙: `docs/ARCHITECTURE_STYLE.md`.
+
+```
+{{TREE_BLOCK}}
+```
+
+핵심 규칙:
+
+- 최상위(또는 집계 디렉터리 하위) 디렉터리 1개 = CMake 타겟 1개 = 기능 컴포넌트 1개.
+- 헤더와 소스는 같은 디렉터리. `include/` 를 만들지 않습니다.
+- 소스는 `HEADER_FILES`/`SOURCE_FILES` 로 **명시 나열**. `file(GLOB)` 금지.
+- 실행 파일 타겟은 `main.cpp` 만 컴파일하고, 로직은 `{{MAIN_TARGET}}Lib`(STATIC)에 둡니다. 테스트는 이 라이브러리를 링크합니다.
+- 컴포넌트를 추가·삭제하면 `docs/ARCHITECTURE_STYLE.md` §4 표를 갱신합니다.
+
+## 빌드 · 테스트 명령
+
+```bash
+./build.sh                 # Release
+./build.sh -d              # Debug
+./build.sh -c              # 클린 빌드
+./build.sh --test          # 빌드 후 ctest
+./test.sh                  # 검증 단일 진입점
+clang-format --dry-run --Werror $(git ls-files '*.h' '*.cpp')
+```
+
+- **컴파일 에러 0이 완료 조건입니다.** 코드를 고쳤으면 반드시 빌드하십시오.
+- vcpkg 첫 설치는 수십 분 걸릴 수 있습니다. 오래 걸리는 빌드는 백그라운드로 실행하십시오.
+- `ctest` 에는 항상 `--no-tests=error` 를 붙입니다(0건 매칭이 통과로 집계되는 것을 막음).
+
+## 코드 규약
+
+상세는 `docs/CODING_CONVENTION.md`(SSOT)를 따릅니다. 요약:
+
+- `#pragma once`, PascalCase 파일·클래스, snake_case 함수·변수, 멤버 변수 후행 밑줄(`member_`).
+- 후행 반환 타입 항상(`auto f(void) -> T`), 무인자는 `(void)` 명시.
+- 실패 가능 연산은 `std::expected<T, std::string>`. 예외를 던지지 않고, 서드파티 경계에서만 잡아 오류 값으로 변환.
+- 문자열은 `std::format`. `using namespace` 는 `.cpp` 에서만.
+- 들여쓰기 탭, Allman 중괄호, 170 컬럼. `.clang-format` 의 `Standard` 는 `Latest`(`c++23` 은 clang-format이 거부하며 설정 전체가 무시됨).
+- 주석은 **WHY가 자명하지 않을 때만**. 코드·스크립트 주석은 영어, 문서는 한국어.
+
+## 금지 사항
+
+- 임의 커밋·푸시·PR 생성 금지(사용자가 직접 수행).
+- 실제 발생하지 않는 시나리오에 대한 코드 추가 금지.
+- 쓰지 않을 모듈 디렉터리·빈 인터페이스·참조되지 않는 CMake 옵션·미사용 vcpkg 의존성 추가 금지.
+- `docs/` 문서와 코드가 어긋난 상태로 두지 않기 — 판정해서 한쪽을 고칩니다.
+
+## 문서
+
+`docs/` 는 `.gitignore` 대상입니다. 요구사항이 확정되면 `iso-doc-writer` 로 ISO 문서(SRS/SAD/STP/RTM)를 작성하고, 이후 변경 시 `/doc-sync` 로 갱신합니다. 요구사항이 없는 상태에서 빈 ISO 문서를 만들지 않습니다.
+
+| 문서 | 문서 ID | 내용 |
+|------|---------|------|
+| `docs/ARCHITECTURE_STYLE.md` | `{{PROJECT_ABBR}}-ARCH-001` | 구조 명칭·컴포넌트 규칙 |
+| `docs/CODING_CONVENTION.md` | `{{PROJECT_ABBR}}-CONV-001` | 코드 규약 SSOT |
+| `docs/project_concept.md` | `{{PROJECT_ABBR}}-CONCEPT-001` | 프로젝트 경계 |
+
+## 검증 절차
+
+구현 후에는 `/code-review` 로 검증하고, 지적 사항을 판정해 반영한 뒤 다시 실행해 더블체크합니다.

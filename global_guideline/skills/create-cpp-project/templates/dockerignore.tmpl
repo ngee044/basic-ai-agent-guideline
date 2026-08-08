@@ -1,0 +1,38 @@
+# Build artifacts
+build/
+build-*/
+cmake-build-*/
+vcpkg_installed/
+
+# IDE
+.idea/
+.vscode/
+.cache/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+
+# docker/ 는 이미지 컨텍스트에 필요 없다. 단 컨테이너 내부에서 실행하는
+# 스크립트는 COPY 대상이므로 되살린다.
+docker/*
+!docker/entrypoint.sh
+
+# Runtime data & logs
+data/
+logs/
+*.db
+*.log
+
+# Local-only docs / agent instructions
+docs/
+CLAUDE.md
+AGENTS.md
+.claude/
+.codex/
+
+# OS
+.DS_Store
+Thumbs.db

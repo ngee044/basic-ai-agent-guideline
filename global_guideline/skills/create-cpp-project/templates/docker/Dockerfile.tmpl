@@ -1,0 +1,77 @@
+# {{PROJECT_TITLE}} Docker Image
+# Multi-stage build for a minimal final image.
+
+# ============================================================
+# Stage 1: Build
+# ============================================================
+FROM ubuntu:24.04 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    ninja-build \
+    git \
+    curl \
+    zip \
+    unzip \
+    tar \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt
+RUN git clone https://github.com/microsoft/vcpkg.git && \
+    ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+ENV VCPKG_ROOT=/opt/vcpkg
+
+WORKDIR /app
+COPY . .
+
+RUN cmake -B build -S . \
+    -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_TESTS=ON \
+    && cmake --build build -j "$(nproc)"
+
+# ============================================================
+# Stage 2: Test Runner
+# ============================================================
+FROM builder AS test-runner
+
+WORKDIR /app
+
+# ctest runs when the container runs, not while the image builds: a build-time
+# `RUN ctest` layer is a cache hit on an unchanged tree, so the gate would report
+# PASS without executing a single test. --no-tests=error because ctest otherwise
+# exits 0 when nothing matched.
+ENTRYPOINT ["ctest", "--test-dir", "build", "--output-on-failure", "--no-tests=error"]
+
+# ============================================================
+# Stage 3: Runtime
+# ============================================================
+FROM ubuntu:24.04 AS runtime
+
+RUN apt-get update && apt-get install -y \
+{{DOCKER_RUNTIME_DEPS}} \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -s /bin/bash {{DOCKER_USER}}
+
+RUN mkdir -p /app/data /app/logs && chown -R {{DOCKER_USER}}:{{DOCKER_USER}} /app
+
+WORKDIR /app
+
+COPY --from=builder /app/build/out/{{MAIN_TARGET}} /app/
+COPY --from=builder /app/build/out/{{CONFIG_FILE}} /app/
+
+RUN chown -R {{DOCKER_USER}}:{{DOCKER_USER}} /app
+
+USER {{DOCKER_USER}}
+
+VOLUME ["/app/data", "/app/logs"]
+
+CMD ["/app/{{MAIN_TARGET}}"]

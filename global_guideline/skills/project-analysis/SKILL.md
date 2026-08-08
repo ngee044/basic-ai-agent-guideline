@@ -42,7 +42,7 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
 | 모듈 경계 | 최상위 디렉터리 + 각 `CMakeLists.txt` 타겟 |
 | 외부 의존 | `vcpkg.json`, docker 서비스(Redis/RabbitMQ/PostgreSQL 등) |
 | 아키텍처 패턴 | 프로세스 분리 방식, 통신 수단(TCP/MQ/HTTP), 동시성 모델 |
-| 규약 | `docs/code_convention.md`, `.clang-format`, 언어 표준 |
+| 규약 | `docs/CODING_CONVENTION.md`(표준명) → `docs/CODE_CONVENTIONS.md` → `docs/code_convention.md` 순 탐색, `.clang-format`, 언어 표준 |
 | 문서 상태 | docs/ 문서별 버전·최종 수정일 vs 최근 커밋 날짜 |
 
 **컨셉 요약을 3~6줄로 작성하고, 사용자에게 먼저 확인받습니다.** 컨셉 인식이 어긋난 상태로 task list를 만들면 전량 폐기가 됩니다. 사용자가 정정하면 그것을 기준으로 진행합니다.
@@ -105,7 +105,7 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
    - 각 task: ID, 우선순위(P0~P3), 분류, 근거(file:line), 영향 범위, 수정 비용, 컨셉 정합성, 선행 조건, 검증 방법, 상태
    - **컨셉 확장 필요 항목은 별도 섹션**("사용자 논의 필요")으로 분리
    - 현상 유지 권고 항목도 기록(왜 고치지 않는지 남겨야 다음 세션에서 재논의하지 않습니다)
-3. 필요 시: 규약 문서가 없으면 `docs/code_convention.md` 작성을 **제안**(작성은 사용자 승인 후)
+3. 필요 시: 규약 문서가 없으면 `docs/CODING_CONVENTION.md`(하네스 표준명) 작성을 **제안**(작성은 사용자 승인 후)
 4. `README.md`가 없거나 실제 구조와 어긋나면 갱신을 task로 등록(mermaid 시퀀스 포함)
 
 ---

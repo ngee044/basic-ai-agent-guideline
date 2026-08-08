@@ -1,0 +1,74 @@
+# {{PROJECT_TITLE}}
+
+{{PROJECT_SUMMARY}}
+
+![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?style=flat-square&logo=c%2B%2B&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-064F8C?style=flat-square&logo=cmake&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)
+
+## 구조
+
+**Modular Architecture**(모듈 단위로 분리된 구조) / **Component-Based Architecture**(기능 컴포넌트 중심 구조)를 따릅니다. 최상위 디렉터리 1개 = CMake 타겟 1개 = 기능 컴포넌트 1개이며, 헤더와 소스는 같은 디렉터리에 둡니다. 상세 규칙은 [docs/ARCHITECTURE_STYLE.md](docs/ARCHITECTURE_STYLE.md)에 있습니다.
+
+```
+{{TREE_BLOCK}}
+```
+
+```mermaid
+flowchart LR
+{{MERMAID_COMPONENTS}}
+```
+
+## 빌드
+
+전제: CMake {{CMAKE_MIN}}+, Ninja, C++23 컴파일러, [vcpkg](https://github.com/microsoft/vcpkg).
+
+```bash
+git submodule update --init --recursive   # 서브모듈을 쓰는 경우
+./build.sh                                # Release
+./build.sh -d                             # Debug
+./build.sh -c -j 8                        # 클린 빌드, 8병렬
+./build.sh --help                         # 전체 옵션
+```
+
+vcpkg는 `$VCPKG_ROOT` → `~/vcpkg` → `/opt/vcpkg` → `/usr/local/vcpkg` → `../vcpkg` → `../../vcpkg` 순으로 탐색합니다. 다른 위치라면 `./build.sh -v <경로>` 로 지정합니다.
+
+| 산출물 | 경로 |
+|--------|------|
+| 실행 파일 | `build/out/` |
+| 라이브러리 | `build/lib/` |
+| compile_commands.json | `build/` |
+
+## 실행
+
+```bash
+cd build/out
+./{{MAIN_TARGET}}
+```
+
+설정은 실행 파일과 같은 디렉터리의 `{{CONFIG_FILE}}` 에서 읽습니다(빌드 시 POST_BUILD로 복사됩니다). 파일이 없으면 기본값으로 동작합니다.
+
+## 테스트
+
+```bash
+./test.sh                 # 가능한 단계 전부
+./test.sh --unit          # 단위 테스트만
+./test.sh --list          # 테스트 이름 목록
+ctest --test-dir build --output-on-failure --no-tests=error
+```
+
+`ctest -R` 필터는 **gtest 스위트명**(`<대상>Test`)에 매칭합니다. 소스 파일명(`Test<대상>`)이 아닙니다. `--no-tests=error` 를 빼면 0건 매칭이 통과로 집계됩니다.
+
+## 문서
+
+`docs/` 는 `.gitignore` 대상(로컬 전용)입니다.
+
+| 문서 | 내용 |
+|------|------|
+| `docs/ARCHITECTURE_STYLE.md` | 구조 명칭과 컴포넌트 규칙 |
+| `docs/CODING_CONVENTION.md` | 코드 규약 SSOT |
+| `docs/project_concept.md` | 프로젝트 경계 |
+
+## 라이선스
+
+MIT — [LICENSE](LICENSE) 참조.

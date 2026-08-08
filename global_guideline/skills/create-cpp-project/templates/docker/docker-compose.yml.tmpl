@@ -1,0 +1,40 @@
+services:
+  # ============================================================
+  # {{PROJECT_TITLE}}
+  # ============================================================
+  {{DOCKER_SERVICE}}:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: {{DOCKER_SERVICE}}:latest
+    container_name: {{DOCKER_SERVICE}}
+    restart: unless-stopped
+
+    volumes:
+      - {{DOCKER_SERVICE}}-data:/app/data
+      - {{DOCKER_SERVICE}}-logs:/app/logs
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ============================================================
+  # Unit Test Runner (profile: test)
+  # ============================================================
+  {{DOCKER_SERVICE}}-unit-test:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test-runner
+    image: {{DOCKER_SERVICE}}-test:unit
+    container_name: {{DOCKER_SERVICE}}-unit-test
+    profiles:
+      - test
+
+volumes:
+  {{DOCKER_SERVICE}}-data:
+    name: {{DOCKER_SERVICE}}-data
+  {{DOCKER_SERVICE}}-logs:
+    name: {{DOCKER_SERVICE}}-logs

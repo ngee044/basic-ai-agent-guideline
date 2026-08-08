@@ -1,0 +1,65 @@
+# {{PROJECT_TITLE}} 프로젝트 컨셉
+
+| 항목 | 내용 |
+|------|------|
+| 문서 ID | `{{PROJECT_ABBR}}-CONCEPT-001` |
+| 버전 | 1.0.0 |
+| 작성일 | {{TODAY}} |
+| 최종 수정일 | {{TODAY}} |
+| 상태 | Draft |
+
+> 이 문서는 프로젝트의 **경계**를 정의한다. 기능 추가·개선 판단의 기준이며, 여기에 없는 방향으로 확장하려면 먼저 이 문서를 갱신한다.
+
+---
+
+## 1. 목적
+
+{{PROJECT_SUMMARY}}
+
+## 2. 범위
+
+### 2.1 포함 (In Scope)
+
+- TBD
+
+### 2.2 제외 (Out of Scope)
+
+- TBD — 명시적으로 하지 않을 것. 과한 구현을 막는 기준이 된다.
+
+## 3. 구성
+
+구조 명칭과 컴포넌트 규칙은 `docs/ARCHITECTURE_STYLE.md` 를 따른다.
+
+| 실행 단위 | 역할 | 산출물 |
+|-----------|------|--------|
+| {{MAIN_TARGET}} | TBD | `build/out/{{MAIN_TARGET}}` |
+
+## 4. 기술 스택
+
+| 항목 | 선택 | 비고 |
+|------|------|------|
+| 언어 표준 | C++23 | `CMAKE_CXX_STANDARD 23` |
+| 아키타입 | `{{ARCHETYPE}}` | Modular / Component-Based Architecture |
+| 빌드 | CMake {{CMAKE_MIN}}+ / Ninja | `./build.sh` |
+| 패키지 | vcpkg manifest (`vcpkg.json`) | baseline: `{{VCPKG_BASELINE}}` |
+| 공통 라이브러리 | {{TOOLKIT_NOTE}} | |
+| 외부 인프라 | {{INFRA_NOTE}} | |
+| 테스트 | GoogleTest + ctest | `./test.sh` |
+| 지원 플랫폼 | macOS (arm64) / Ubuntu | Windows는 미검증 |
+
+## 5. 제약 조건
+
+- 비동기·네트워크 경로에서 예외를 던지지 않는다(오류는 `std::expected` 로 전파).
+- 실제 발생하지 않는 시나리오에 대한 코드를 추가하지 않는다.
+- 구조는 modular-monolith-first. 서비스 분리는 정당한 사유가 다수 성립할 때만 한다.
+- TBD
+
+## 6. 미결정 사항
+
+- TBD
+
+## 변경 이력
+
+| 버전 | 날짜 | 내용 |
+|------|------|------|
+| 1.0.0 | {{TODAY}} | 초기 생성 (프로젝트 골격) |

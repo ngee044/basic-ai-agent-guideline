@@ -1,0 +1,33 @@
+{
+	"version": 3,
+	"cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+	"configurePresets": [
+		{
+			"name": "default",
+			"displayName": "{{PROJECT_NAME}} (Ninja + vcpkg)",
+			"description": "vcpkg at $HOME/vcpkg; uses the default system compiler.",
+			"generator": "Ninja",
+			"binaryDir": "${sourceDir}/build",
+			"toolchainFile": "$env{HOME}/vcpkg/scripts/buildsystems/vcpkg.cmake",
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Release",
+				"BUILD_SHARED_LIBS": "OFF",
+				"CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+			}
+		},
+		{
+			"name": "macos-arm64",
+			"inherits": "default",
+			"displayName": "{{PROJECT_NAME}} (macOS arm64 + overlay triplet)",
+			"description": "Uses custom-triplets/ so vcpkg port source builds honor SDKROOT.",
+			"cacheVariables": {
+				"VCPKG_TARGET_TRIPLET": "arm64-osx",
+				"VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/custom-triplets"
+			}
+		}
+	],
+	"buildPresets": [
+		{ "name": "default", "configurePreset": "default" },
+		{ "name": "macos-arm64", "configurePreset": "macos-arm64" }
+	]
+}

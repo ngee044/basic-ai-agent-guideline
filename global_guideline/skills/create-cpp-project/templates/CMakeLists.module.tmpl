@@ -1,0 +1,29 @@
+cmake_minimum_required(VERSION {{CMAKE_MIN}})
+
+set(LIBRARY_NAME {{MODULE_NAME}})
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+
+set(HEADER_FILES
+	{{MODULE_NAME}}.h
+)
+
+set(SOURCE_FILES
+	{{MODULE_NAME}}.cpp
+)
+
+project(${LIBRARY_NAME} VERSION 1.0.0.0)
+
+# find_package 가 만드는 IMPORTED 타겟은 호출한 디렉터리와 그 하위에서만 보인다.
+# 이 모듈이 링크하는 외부 패키지는 (상위에서 이미 찾았더라도) 여기서 찾는 것이 안전하다.
+{{MODULE_FIND_PACKAGE_BLOCK}}
+
+# 타입(STATIC/SHARED)을 지정하지 않는다. build.sh 가 BUILD_SHARED_LIBS=OFF 를 주므로
+# 정적 라이브러리가 나오고, 필요할 때 외부에서 -D 로 바꿀 수 있다.
+add_library(${LIBRARY_NAME} ${HEADER_FILES} ${SOURCE_FILES})
+
+# PUBLIC 으로 소스 디렉터리 자체를 공개한다. 소비자가 디렉터리 접두사 없이
+# #include "{{MODULE_NAME}}.h" 로 쓰는 flat include 규약이 여기서 성립한다.
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_link_libraries(${LIBRARY_NAME} PUBLIC {{MODULE_LINK_TARGETS}})

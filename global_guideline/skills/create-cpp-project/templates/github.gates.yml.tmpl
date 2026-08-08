@@ -1,0 +1,59 @@
+# 주의: 이 파일의 `${{ ... }}` 는 GitHub Actions 식(expression)이며 스킬의 치환 토큰이 아니다.
+# 치환 대상은 `{{PROJECT_NAME}}` 처럼 `$` 가 앞에 붙지 않은 토큰뿐이다.
+name: gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  cpp:
+    name: C++ build + tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config curl zip unzip tar
+
+      - name: Set up vcpkg
+        run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git "$HOME/vcpkg"
+          "$HOME/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+
+      # vcpkg 바이너리 캐시를 붙여야 매 실행마다 의존성을 소스 빌드하지 않는다.
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      # build.sh 의 vcpkg 탐색 2순위가 ~/vcpkg 이므로 VCPKG_ROOT 를 따로 주지 않아도 찾는다.
+      - name: Build
+        run: ./build.sh
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: sudo apt-get update && sudo apt-get install -y clang-format
+
+      - name: Check formatting
+        run: |
+          files=$(git ls-files '*.h' '*.cpp' | grep -v '^\.CppToolkit/' || true)
+          if [ -n "$files" ]; then
+            clang-format --dry-run --Werror $files
+          fi

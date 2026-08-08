@@ -49,7 +49,10 @@ diff -q  "$REPO/global_guideline/CLAUDE.md" ~/.claude/CLAUDE.md
 ## Phase 2 — 복사 실행
 
 ```bash
-# 덮어쓰기 전 기존 전역 지침을 세션 scratchpad에 백업 (복구용)
+# 백업 위치: 세션 scratchpad가 있으면 사용, 없으면 mktemp로 생성
+SCRATCHPAD="${SCRATCHPAD:-$(mktemp -d /tmp/harness-sync.XXXXXX)}"
+
+# 덮어쓰기 전 기존 전역 지침을 백업 (복구용). 백업 경로를 최종 보고에 명시한다.
 cp ~/.claude/CLAUDE.md "$SCRATCHPAD/CLAUDE.md.pre-sync" 2>/dev/null
 
 mkdir -p ~/.claude

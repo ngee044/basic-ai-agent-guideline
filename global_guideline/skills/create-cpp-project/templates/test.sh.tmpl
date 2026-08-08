@@ -1,0 +1,147 @@
+#!/bin/bash
+
+# ==============================================================================
+#   {{PROJECT_TITLE}} Test Script
+# ==============================================================================
+#
+# 흩어진 검증 진입점을 하나로 묶는다. 단계를 지정하지 않으면 가능한 단계를 모두 실행한다.
+#
+#   unit         gtest 단위 스위트 (ctest)
+#   integration  docker 컨테이너에서의 종단 시나리오 (docker/ 가 있을 때만)
+#
+# set -e 를 쓰지 않는다. 단계별 실패를 집계해서 마지막에 한 번에 보고해야 한다.
+
+set -uo pipefail
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_DIR="$SCRIPT_DIR/build"
+
+RUN_UNIT=false
+RUN_INTEGRATION=false
+ANY_PHASE_SELECTED=false
+CTEST_FILTER=""
+LIST_ONLY=false
+
+print_usage() {
+    echo "==============================================================================="
+    echo "  {{PROJECT_TITLE}} Test Script"
+    echo "==============================================================================="
+    echo ""
+    echo "USAGE:"
+    echo "  $0 [options]"
+    echo ""
+    echo "PHASES:"
+    echo "  -u, --unit          단위 테스트만 (ctest)"
+    echo "  -i, --integration   통합 시나리오만 (docker)"
+    echo ""
+    echo "OPTIONS:"
+    echo "  -f, --filter PAT    단위 테스트 필터 (ctest -R 정규식)"
+    echo "  -l, --list          단위 테스트 이름 목록을 출력하고 종료한다"
+    echo "  -h, --help          도움말"
+    echo ""
+    echo "NOTES:"
+    echo "  * 필터는 gtest 스위트명에 매칭한다. 소스 파일명(Test<대상>)이 아니라"
+    echo "    스위트명(<대상>Test)이다. 목록은 --list 로 확인한다."
+    echo "  * 매칭이 0건이면 --no-tests=error 로 통과가 아니라 실패로 잡는다."
+    echo ""
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -u|--unit)        RUN_UNIT=true;        ANY_PHASE_SELECTED=true; shift ;;
+        -i|--integration) RUN_INTEGRATION=true; ANY_PHASE_SELECTED=true; shift ;;
+        -f|--filter)      CTEST_FILTER="${2:-}"; shift 2 ;;
+        -l|--list)        LIST_ONLY=true; shift ;;
+        -h|--help)        print_usage; exit 0 ;;
+        *) echo -e "${RED}Unknown option: $1${NC}" >&2; echo "Try '$0 --help'." >&2; exit 2 ;;
+    esac
+done
+
+if [[ "$LIST_ONLY" == true ]]; then
+    ctest --test-dir "$BUILD_DIR" -N
+    exit $?
+fi
+
+if [[ "$ANY_PHASE_SELECTED" != true ]]; then
+    RUN_UNIT=true
+    [[ -f "$SCRIPT_DIR/docker/Dockerfile" ]] && RUN_INTEGRATION=true
+fi
+
+PASS_COUNT=0
+FAIL_COUNT=0
+SKIP_COUNT=0
+RESULTS=""
+
+log_info() { echo -e "${CYAN}[INFO]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
+
+record_pass() { PASS_COUNT=$((PASS_COUNT + 1)); RESULTS="${RESULTS}\n  ${GREEN}PASS${NC}  $1"; echo -e "${GREEN}[PASS]${NC} $1"; }
+record_fail() { FAIL_COUNT=$((FAIL_COUNT + 1)); RESULTS="${RESULTS}\n  ${RED}FAIL${NC}  $1"; echo -e "${RED}[FAIL]${NC} $1"; }
+record_skip() { SKIP_COUNT=$((SKIP_COUNT + 1)); RESULTS="${RESULTS}\n  ${YELLOW}SKIP${NC}  $1 — $2"; echo -e "${YELLOW}[SKIP]${NC} $1 — $2"; }
+
+phase() {
+    echo ""
+    echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${CYAN}  $1${NC}"
+    echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
+    echo ""
+}
+
+if [[ "$RUN_UNIT" == true ]]; then
+    phase "단위 테스트 (ctest)"
+
+    if [[ ! -d "$BUILD_DIR" ]]; then
+        record_skip "단위 테스트" "빌드 디렉터리가 없습니다. 먼저 ./build.sh 를 실행하십시오"
+    else
+        unit_rc=0
+        if [[ -n "$CTEST_FILTER" ]]; then
+            ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error -R "$CTEST_FILTER" || unit_rc=$?
+        else
+            ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error || unit_rc=$?
+        fi
+        if [[ $unit_rc -eq 0 ]]; then record_pass "단위 테스트"; else record_fail "단위 테스트"; fi
+    fi
+fi
+
+if [[ "$RUN_INTEGRATION" == true ]]; then
+    phase "통합 시나리오 (docker)"
+
+    if [[ ! -f "$SCRIPT_DIR/docker/Dockerfile" ]]; then
+        record_skip "통합 시나리오" "docker/Dockerfile 이 없습니다"
+    elif ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        record_skip "통합 시나리오" "docker 를 사용할 수 없습니다"
+    else
+        integration_rc=0
+        docker build --target test-runner -t "{{PROJECT_NAME}}-test:unit" -f "$SCRIPT_DIR/docker/Dockerfile" "$SCRIPT_DIR" || integration_rc=$?
+        if [[ $integration_rc -eq 0 ]]; then
+            docker run --rm "{{PROJECT_NAME}}-test:unit" || integration_rc=$?
+        fi
+        if [[ $integration_rc -eq 0 ]]; then record_pass "통합 시나리오"; else record_fail "통합 시나리오"; fi
+    fi
+fi
+
+phase "결과 요약"
+
+printf '%b\n' "$RESULTS"
+echo ""
+echo -e "  통과: ${GREEN}${PASS_COUNT}${NC}   실패: ${RED}${FAIL_COUNT}${NC}   건너뜀: ${YELLOW}${SKIP_COUNT}${NC}"
+echo ""
+
+if [[ $FAIL_COUNT -gt 0 ]]; then
+    echo -e "${RED}  검증 실패${NC}"
+    exit 1
+fi
+
+if [[ $PASS_COUNT -eq 0 ]]; then
+    echo -e "${YELLOW}실행된 단계가 없습니다.${NC}"
+    exit 2
+fi
+
+echo -e "${GREEN}  모든 검증 통과${NC}"
+exit 0
