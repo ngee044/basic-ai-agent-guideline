@@ -418,6 +418,81 @@ envelope 필드(스키마는 프로젝트 계약 문서에 고정):
 - [ ] 로그에 `trace_id`가 구조적으로 남고 서비스 경계로 전파되는가?
 - [ ] 헬스/레디니스 신호와 graceful shutdown(진행 중 작업 드레인)이 있는가?
 - [ ] 서비스/브로커/DB 주소가 하드코딩되지 않고 외부화되었는가?
+- [ ] `message_type` 라우팅이 핸들러 맵(§17)으로 되어 있고, 미등록 타입을 조용히 ack 하지 않는가?
+
+---
+
+## 17. 메시지 / 명령 디스패치 (Message Dispatch)
+
+수신한 명령 문자열로 처리기를 골라 실행하는 컴포넌트(네트워크 세션 핸들러, 브로커 컨슈머, CLI/REPL, §16.2의 `message_type` 라우팅)는 **핸들러 맵으로 디스패치**합니다. 조건 분기(`if / else if` 체인, `switch`)로 명령을 라우팅하지 않습니다.
+
+> 본 절은 CppToolkit 소비 애플리케이션의 클라이언트 구현(RealTimeMessageChat `UserClient`)에 적용된 관례를 일반화한 것입니다. 아래 예시의 `{{MODULE_NAME}}`·명령 문자열은 프로젝트 값으로 교체해 사용합니다.
+
+### 17.1 자료구조
+
+```cpp
+// {{MODULE_NAME}}.h — private 멤버
+std::map<std::string, std::function<std::expected<void, std::string>(const std::string&)>> messages_;
+```
+
+- 키는 **명령 문자열**, 값은 **`std::expected<void, std::string>`을 반환하는 핸들러**입니다. §7.1의 단일 오류 체계를 그대로 따르므로 디스패처가 실패를 그대로 호출부로 전파할 수 있습니다.
+- **기본은 `std::map`** 입니다(등록 목록이 정렬되어 읽기 쉽고, 명령 수가 수십 개를 넘지 않음). 순회 순서가 무의미하고 조회만 하며 명령 수가 많다면 `std::unordered_map`을 씁니다.
+- 멤버명은 §3에 따라 `_` 접미사를 붙입니다(`messages_`).
+
+### 17.2 등록 — 생성자에서 `std::bind`
+
+```cpp
+{{MODULE_NAME}}::{{MODULE_NAME}}(void)
+{
+	messages_.insert({ "update_status", std::bind(&{{MODULE_NAME}}::update_status, this, std::placeholders::_1) });
+	messages_.insert({ "send_broadcast_message", std::bind(&{{MODULE_NAME}}::send_broadcast_message, this, std::placeholders::_1) });
+}
+```
+
+- 등록은 **생성자에서 한 번에** 끝냅니다. 지원 명령 목록이 한곳에 모여 한눈에 읽힙니다.
+- `std::bind(&클래스::메서드, this, std::placeholders::_1)` 형태를 씁니다. 람다 대신 `std::bind`를 쓰는 이유는 등록부가 "명령 ↔ 메서드" 한 줄 대응으로 읽히기 때문입니다.
+- 핸들러 시그니처는 `auto <메서드명>(const std::string& message) -> std::expected<void, std::string>`으로 통일합니다(후행 반환 타입 §5.1, 읽기 전용 비-trivial 인자는 `const T&` §5.3).
+
+### 17.3 디스패치 — 미등록 명령을 삼키지 않습니다
+
+```cpp
+auto {{MODULE_NAME}}::dispatch(const std::string& command, const std::string& message) -> std::expected<void, std::string>
+{
+	if (command.empty())
+	{
+		return std::unexpected("command is empty");
+	}
+
+	if (message.empty())
+	{
+		return std::unexpected("message is empty");
+	}
+
+	auto iter = messages_.find(command);
+	if (iter == messages_.end())
+	{
+		Logger::handle().write(LogTypes::Error, std::format("command is not found: {}", command));
+		return std::unexpected("command is not found");
+	}
+
+	return iter->second(message);
+}
+```
+
+- 빈 명령·빈 페이로드를 **먼저** 거릅니다.
+- **미등록 명령은 로그(`LogTypes::Error`)를 남기고 `std::unexpected`로 반환**합니다. 조용히 무시하면 송신 측이 처리된 것으로 오인합니다.
+- 핸들러의 반환값은 그대로 전파합니다(§7.1의 오류 전파 규약).
+
+### 17.4 장기 실행 핸들러는 ThreadPool로 위임
+
+- 소비 루프(네트워크 수신 루프, 컨슈머 콜백)는 핸들러가 도는 동안 막히므로, 오래 걸리는 핸들러는 디스패처에서 **ThreadPool에 push**하고 즉시 반환합니다(§11).
+- 위임한 경우 디스패처의 성공 반환은 "접수 성공"을 뜻합니다. 처리 결과는 잡 콜백의 `std::expected`로 다루며 로그·후속 통지로 남깁니다.
+
+### 17.5 금지
+
+- `if (command == "a") … else if (command == "b") …` 체인 및 명령 문자열 기반 `switch` 흉내. 명령이 늘 때마다 분기가 자라고 등록 목록이 흩어집니다.
+- 핸들러에서 예외를 던지는 것. 소비 루프가 끊깁니다. 외부 라이브러리 호출은 `try/catch`로 감싸 `std::expected`로 변환합니다(§7.3).
+- 맵을 런타임에 수정하는 것. 등록은 생성자에서 끝냅니다. 소비 스레드와 경쟁하면 정의되지 않은 동작입니다(런타임 등록이 정말 필요하면 §11의 `std::scoped_lock`으로 보호하고 그 근거를 주석으로 남깁니다).
 
 ---
 
@@ -509,5 +584,7 @@ namespace {{NAMESPACE}}
 - [ ] 헤더 `#pragma once`, flat include(경로 접두어 없음), include 수동 정렬, 헤더에서 `using namespace` 없음.
 - [ ] 리소스 객체는 설정 → `start` → 사용 → `stop` → `reset` 순서(모듈별 종료 API 확인: ThreadPool은 `wait_stop` 없이 `stop()` 블로킹).
 - [ ] 로깅은 `Logger` 싱글턴 + `std::format`, 적절한 `LogTypes` 레벨 사용.
+- [ ] 명령/메시지 라우팅은 핸들러 맵(§17)인가? `if / else if` 체인이 아닌지, 등록이 생성자에 모여 있는지 확인.
+- [ ] 미등록 명령·빈 명령/페이로드를 조용히 무시하지 않고 로그 + `std::unexpected`로 반환하는가? 오래 걸리는 핸들러는 ThreadPool로 위임했는가.
 - [ ] CMake: 소스 명시 나열(GLOB 금지), 링크는 타겟명(§15.1), 새 외부 의존은 `find_package`/링크 타겟 매핑 일치.
 - [ ] 관련 ISO 문서(요구사항·설계·추적성 등) 갱신 필요 시 함께 갱신.

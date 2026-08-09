@@ -166,7 +166,7 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 | `/doc-sync`, `/guideline-apply`, `/harness-sync` | ✅ | ✅ | ✅ | 언어 무관 |
 | `/msa-contract-check` | ✅ | ✅ | ✅ | 계약 파일(proto/OpenAPI/이벤트 스키마) 기준 — 언어 무관 |
 | `/cpp-project-init`, `/create-cpp-project` | ✅ | ❌ | ❌ | C++ 전용 |
-| `code-review-reviewer` | ✅ | ✅ | ✅ | 수명/동시성/Asio 체크리스트는 C++ 전용 항목 |
+| `code-review-reviewer` | ✅ | ✅ | ✅ | 수명/동시성/Asio/메시지 디스패치 체크리스트는 C++ 전용 항목 |
 | `structure-reviewer`, `dead-code-hunter`, `code-researcher`, `code-review-author`, `iso-doc-writer`, `doc-traceability-auditor`, `test-gap-analyzer` | ✅ | ✅ | ✅ | 언어 무관 |
 | `security-reviewer` | ✅ | ✅ | ✅ | 언어별 탐지 패턴 내장 (Go/Python/C++) |
 | `cpp-build-verifier` | ✅ | ❌ | ❌ | C++ 전용 |

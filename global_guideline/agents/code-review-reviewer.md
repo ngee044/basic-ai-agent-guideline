@@ -120,6 +120,15 @@ ls CLAUDE.md AGENTS.md .clang-format vcpkg.json CMakeLists.txt 2>/dev/null
 - 규약이 `std::expected<T, std::string>`인데 `tuple`/예외/bool 반환 등 다른 관용구 사용
 - 오류 메시지에 원인/컨텍스트 누락, 하위 오류를 삼켜버림(전파 누락)
 
+**메시지 디스패치(명령 문자열 라우팅)**
+- 명령 문자열을 `if (command == "a") … else if …` 체인이나 `switch`로 라우팅 → 핸들러 맵(`std::map<std::string, std::function<std::expected<void, std::string>(const std::string&)>>`) 전환 지적
+- 핸들러 반환 타입이 `std::expected<void, std::string>`으로 통일되지 않음(bool/void/`tuple` 혼용)
+- 미등록 명령을 조용히 무시(로그·반환 없이 `return`) — 로그 기록 + `std::unexpected("command is not found")` 반환이어야 송신 측이 실패를 안다. 빈 명령·빈 페이로드 선검사 누락도 함께 확인
+- 핸들러 등록이 여러 함수·시점에 흩어져 지원 명령 목록이 한눈에 보이지 않음 → 생성자에서 `std::bind(&Class::method, this, std::placeholders::_1)`로 일괄 등록
+- 등록 맵을 런타임에 수정(소비 스레드와 경쟁 → 정의되지 않은 동작). 등록은 생성자에서 끝나야 함
+- 오래 걸리는 핸들러를 소비 루프에서 동기 실행 → ThreadPool 위임 여부 확인(핸들러 실행 동안 다음 메시지를 받지 못함)
+- 핸들러가 예외를 던짐(소비 루프 중단) — 외부 호출은 `try/catch`로 감싸 `std::expected`로 변환
+
 **기타**
 - 정수 변환/부호 혼용(`size_t` ↔ `int`), 나누기 0, off-by-one
 - 컨테이너 순회 중 삽입/삭제, 참조·이터레이터 무효화
