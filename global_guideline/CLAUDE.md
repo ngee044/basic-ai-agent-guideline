@@ -4,7 +4,7 @@
 
 ## 하네스
 
-`~/.claude/agents/`(에이전트 12개)와 `~/.claude/skills/`(스킬 8개)에 공통 하네스를 둔다. 아래 절차는 해당 스킬로 수행한다.
+`~/.claude/agents/`(에이전트 12개)와 `~/.claude/skills/`(스킬 9개)에 공통 하네스를 둔다. 아래 절차는 해당 스킬로 수행한다.
 
 | 목적 | 스킬 |
 |------|------|
@@ -12,6 +12,7 @@
 | 코드 리뷰·검증 | `/code-review` |
 | C++ 최소 골격 생성 | `/cpp-project-init` |
 | C++ 프로젝트 생성(실측 규약·아키타입) | `/create-cpp-project` |
+| 라이브러리 사용법 샘플 생성 | `/create-sample-project` |
 | 가이드라인 템플릿 배치 | `/guideline-apply` |
 | 문서-코드 정합성 갱신·감사 | `/doc-sync` |
 | MSA 계약 하위호환 검사 | `/msa-contract-check` |

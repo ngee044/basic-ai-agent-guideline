@@ -84,6 +84,7 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 | 코드 추가·수정 후 검증 | `/code-review` — 범위 자동 판별(PR 단위/커밋 단위) → 병렬 리뷰 → 반영/반박 판정 → 빌드 검증 |
 | 프로젝트 현황 파악·개선 계획 | `/project-analysis` — 컨셉 확정 → 중복·구조·데드 코드 점검 → `docs/task_list.md` |
 | 신규 C++ 저장소 골격 생성 | `/cpp-project-init` — CMake + vcpkg + 멀티플랫폼 골격 생성 후 실제 빌드 검증 |
+| 라이브러리 사용법 샘플 추가 | `/create-sample-project` — 대상 모듈 질문(한 번에 하나) → `Samples/` 예제 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 |
 | 빌드 실패 원인 분석 | `cpp-build-verifier` — 표준 버전 부족 / 툴체인 미지원 / 링크 / vcpkg / 플랫폼으로 원인 분류 |
 | 툴킷·std·외부 API 사용법 확인 | `code-researcher` — 헤더·`Samples/`·공식 문서로 확정하고 출처를 남김(추측 금지 규칙의 실행 수단) |
 | ISO 문서 작성·갱신 | `iso-doc-writer` — 문서 주장을 코드에서 검증하고 `file:line` 근거를 남김 |

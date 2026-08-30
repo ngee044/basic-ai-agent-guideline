@@ -14,7 +14,7 @@
 mkdir -p ~/.claude
 cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
 cp -R global_guideline/agents ~/.claude/agents          # 에이전트 12개
-cp -R global_guideline/skills ~/.claude/skills          # 스킬 8개
+cp -R global_guideline/skills ~/.claude/skills          # 스킬 9개
 chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
 chmod +x ~/.claude/skills/create-cpp-project/scripts/verify_project.sh
 ```
@@ -38,6 +38,7 @@ chmod +x ~/.claude/skills/create-cpp-project/scripts/verify_project.sh
 | `project-analysis` | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → 개선 task list 작성 | **안 함** (`docs/`만 작성) |
 | `cpp-project-init` | `/cpp-project-init` | clone된 빈 저장소에 C++ **최소 골격**(`src/` 단일 실행 파일) 생성 | 신규 파일 생성 |
 | `create-cpp-project` | `/create-cpp-project` | 실측 규약 기반 C++ 프로젝트 생성. 아키타입(app/modular-app/library) 선택 + 모듈 분리 + `…Lib` 테스트 분리 + `test.sh`/docker/CI 선택 | 신규 파일 생성 |
+| `create-sample-project` | `/create-sample-project` | 라이브러리 사용법 안내용 샘플을 `Samples/<이름>/`에 **하나** 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 | 신규 파일 생성 (`Samples/CMakeLists.txt`는 등록 블록 추가만) |
 | `guideline-apply` | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 + 플레이스홀더 치환·검증 | 신규 파일 생성 (기존 파일 덮어쓰기 금지) |
 | `doc-sync` | `/doc-sync` | 변경 범위 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 | **안 함** (`docs/`만 갱신) |
 | `msa-contract-check` | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트)의 하위호환 파괴 검사 + consumer 영향 실측 | **안 함** |
@@ -112,19 +113,31 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 `scripts/verify_project.sh` 가 빌드 전에 12개 정적 검사(잔존 토큰, `.clang-format` 유효성, GLOB, CMake 탭 들여쓰기, `add_subdirectory` 대상 실재, 소스 목록 실재, 셸 문법, 실행 권한, JSON 유효성, `.gitignore` 필수 항목, `Tests` 등록 정합성, overlay triplet)를 돌립니다. 이후 `./build.sh` + `ctest --no-tests=error` + `clang-format --dry-run --Werror` 가 완료 조건입니다.
 
-### 2.5 `/guideline-apply`
+### 2.5 `/create-sample-project`
+
+라이브러리의 **사용법 안내 산출물**을 만듭니다. 대상 라이브러리를 지정받지 않으면 "샘플이 없는 CMake 라이브러리 타겟"을 실측해 후보로 제시하고 질문합니다. **한 번에 하나만** 작업하며, 여러 개를 고르면 첫 대상만 완료하고 나머지는 대기 목록으로 보고합니다.
+
+절차: 대상 확정(질문) → 규약 실측 → `code-researcher`로 API 사실 확정 → 생성 → `cpp-build-verifier`로 빌드·실행 검증 → `/code-review` → **사용자 최종 결정(유지/수정/폐기)**.
+
+만드는 파일은 `Samples/<이름>/<이름>.cpp`, `Samples/<이름>/CMakeLists.txt`, `Samples/CMakeLists.txt` 등록 블록 3개(+선택 `README.md`)뿐입니다. **라이브러리 본체와 기존 샘플은 수정하지 않으며**, 본체 결함을 발견하면 고치지 않고 보고해 사용자 판단을 받습니다.
+
+규약은 `skills/create-sample-project/references/sample-conventions.md`에 실측(`파일:줄`)으로 있습니다 — CppToolkit `Samples/` 8개(13줄 고정 CMake 골격, 모듈 옵션 AND `BUILD_SAMPLES` 조건부 등록, 샘플 내 `find_package` 0건, 폴더명 ≠ 링크 타겟명)와 yirang-fs-queue 변형(kebab-case 이름, 다중 파일, 직접 `find_package`)의 차이를 표로 대조합니다. 대상 프로젝트에 기존 샘플이 있으면 **그 패턴이 1순위**이고 참조 문서는 그 다음입니다. `examples/`를 쓰는 프로젝트(`~/yirang-onnx`)는 그 이름을 유지합니다.
+
+리뷰 단계에서는 **샘플이라는 성격을 `/code-review`에 명시**합니다 — 샘플 간 의도적 중복은 지적 대상이 아니고(각 샘플은 독립 실행 가능해야 함), 판정 기준은 "재사용 가능한가"가 아니라 "사용법이 정확하고 복사해 쓸 수 있는가"입니다. 반면 하드코딩된 접속 정보, 누락된 `std::expected` 분기, 잘못된 종료 API는 정상 지적 대상입니다.
+
+### 2.6 `/guideline-apply`
 
 대상 프로젝트의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`)해 해당 guideline 3종을 배치하고(`CLAUDE.md` 루트, 규약 2종 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. `.gitignore`에 `docs/`·`CLAUDE.md`를 추가(전역 지침 규칙)하며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
 
-### 2.6 `/doc-sync`
+### 2.7 `/doc-sync`
 
 변경 diff를 유형별로 판정(인터페이스 → SAD·RTM, 결함 수정 → SPR 등)해 갱신 대상 문서를 정한 뒤 `iso-doc-writer`로 갱신하고, **`doc-traceability-auditor`로 독립 감사**해 더블체크합니다(작성자·감사자 분리). 감사 → 재수정 루프는 1회로 제한합니다. 갱신 대상이 없으면 없다고 보고하고 종료합니다 — 불필요한 문서를 만들지 않습니다.
 
-### 2.7 `/msa-contract-check`
+### 2.8 `/msa-contract-check`
 
 provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oasdiff`(OpenAPI)로 하위호환 파괴를 검사하고, 도구 부재·암묵 계약은 판정표 기반 수동 대조로 폴백합니다. 파괴적 변경마다 consumer 사용처를 grep으로 실측합니다. consumer 경로가 없으면 "영향 미검증"으로 보고합니다(통과 표기 금지). `msa_guideline/ISO_MSA_CONVENTION.md` 계약 검사 절의 실행 수단입니다.
 
-### 2.8 `/harness-sync`
+### 2.9 `/harness-sync`
 
 레포 `global_guideline/` ↔ 설치본 `~/.claude/` 차이를 3분류(레포에만 / 내용 다름 / 홈에만)로 제시하고, 기본 방향 **레포 → 홈**으로 복사합니다. 홈에만 있거나 홈이 더 최신인 파일은 사용자 확인 후 처리합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
 
@@ -165,7 +178,7 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 | `/project-analysis` | ✅ | ✅ | ✅ | 언어 무관 (구조·중복·데드 코드·문서 정합성) |
 | `/doc-sync`, `/guideline-apply`, `/harness-sync` | ✅ | ✅ | ✅ | 언어 무관 |
 | `/msa-contract-check` | ✅ | ✅ | ✅ | 계약 파일(proto/OpenAPI/이벤트 스키마) 기준 — 언어 무관 |
-| `/cpp-project-init`, `/create-cpp-project` | ✅ | ❌ | ❌ | C++ 전용 |
+| `/cpp-project-init`, `/create-cpp-project`, `/create-sample-project` | ✅ | ❌ | ❌ | C++ 전용 (`/create-sample-project`는 CMake 타겟·`Samples/` 규약 전제) |
 | `code-review-reviewer` | ✅ | ✅ | ✅ | 수명/동시성/Asio/메시지 디스패치 체크리스트는 C++ 전용 항목 |
 | `structure-reviewer`, `dead-code-hunter`, `code-researcher`, `code-review-author`, `iso-doc-writer`, `doc-traceability-auditor`, `test-gap-analyzer` | ✅ | ✅ | ✅ | 언어 무관 |
 | `security-reviewer` | ✅ | ✅ | ✅ | 언어별 탐지 패턴 내장 (Go/Python/C++) |
@@ -178,6 +191,20 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 ---
 
 ## 5. 확장 규칙
+
+### 5.0 스킬로 만들 것인가, 에이전트로 만들 것인가
+
+먼저 이 표로 판정합니다. **하나라도 "필요"면 스킬입니다.**
+
+| 필요한 능력 | 에이전트 | 사유 |
+|-------------|----------|------|
+| 사용자에게 되묻기(`AskUserQuestion`) | ❌ | 서브에이전트는 대화 턴이 없어 응답을 받을 수 없습니다 |
+| 다른 스킬 호출(`/code-review` 등) | ❌ | 하네스 에이전트 12개 중 `tools:`에 `Skill`·`Agent`를 가진 것은 **0개**입니다 |
+| 여러 에이전트 오케스트레이션 | ❌ | 위와 같은 이유 |
+| 단계별 사용자 승인 | ❌ | 위와 같은 이유 |
+| 단일 관심사의 조사·검증·리뷰를 격리된 컨텍스트에서 수행 | ✅ | 에이전트의 본래 용도 |
+
+즉 **에이전트는 "한 가지 일을 하고 결과를 반환하는 일꾼", 스킬은 "main session이 따르는 절차서"** 입니다. 사용자 개입·스킬 호출·다중 에이전트 조합이 절차에 포함되면 새 에이전트를 만들 것이 아니라, **스킬을 만들고 기존 에이전트를 재사용**합니다(`/create-sample-project`가 `code-researcher`·`cpp-build-verifier`·`/code-review`를 그대로 쓰는 방식).
 
 새 에이전트·스킬을 추가할 때 지킵니다.
 
@@ -241,3 +268,9 @@ user-invocable: true
 - 신규 에이전트 5종(`go-build-verifier`, `python-check-verifier`, `doc-traceability-auditor`, `security-reviewer`, `test-gap-analyzer`)과 신규 스킬 4종(`guideline-apply`, `doc-sync`, `msa-contract-check`, `harness-sync`)은 파일 규약(파일/디렉터리명 = frontmatter `name`, 리뷰·감사·검증 계열 Edit/Write 제외)만 확인했고, **실제 프로젝트에서의 실행은 미검증**입니다.
 - `/msa-contract-check`가 사용하는 `buf`·`oasdiff`는 이 머신(macOS arm64)에 **미설치 상태로 확인**했습니다(`command -v` 0건). 도구 부재 시 스킬은 수동 대조로 폴백합니다.
 - `golangci-lint`도 이 머신에 미설치 — `go-build-verifier`는 설정 파일이 없으면 해당 게이트를 "미실행"으로 보고하도록 되어 있습니다.
+
+**미검증 (2026-08-30 추가분)**
+
+- `/create-sample-project`는 파일 규약(디렉터리명 = frontmatter `name`)만 확인했고 **실제 실행은 미검증**입니다.
+- `references/sample-conventions.md`의 규약은 `~/CppToolkit/Samples/`(8개)·`~/yirang-fs-queue/Samples/`(3개) 원문에서 **실측**했습니다(2026-08-30). 반면 이 규약대로 생성한 샘플이 실제로 빌드되는지는 확인하지 않았습니다 — CppToolkit 전체 의존성 빌드가 수십 분 소요되어 위 "툴킷 포함 빌드" 제약과 동일한 사유입니다.
+- 샘플이 없는 CppToolkit 모듈은 실측 기준 `Redis`·`RabbitMQ` 2개입니다(`Samples/CMakeLists.txt`에 등록 블록 없음).

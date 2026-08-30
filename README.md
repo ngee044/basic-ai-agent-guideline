@@ -31,7 +31,7 @@
 mkdir -p ~/.claude
 cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
 cp -R global_guideline/agents ~/.claude/agents          # 하네스 에이전트 12개
-cp -R global_guideline/skills ~/.claude/skills          # 하네스 스킬 8개
+cp -R global_guideline/skills ~/.claude/skills          # 하네스 스킬 9개
 chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
 chmod +x ~/.claude/skills/create-cpp-project/scripts/verify_project.sh
 ```
@@ -77,6 +77,7 @@ MSA(마이크로서비스) 시스템에 적용할 때는 `msa_guideline/`(공용
 | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → `docs/task_list.md` 작성 (코드 수정 없음) |
 | `/cpp-project-init` | clone된 빈 저장소에 C++(CMake + vcpkg) **최소 골격** 생성 |
 | `/create-cpp-project` | 실측 규약 기반 C++ 프로젝트 생성 — 아키타입(app/modular-app/library) 선택, 모듈 분리, `…Lib` 테스트 분리, 빌드 검증 |
+| `/create-sample-project` | 라이브러리 사용법 안내용 샘플을 `Samples/`에 하나 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 |
 | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 → 플레이스홀더 치환 → 잔존 토큰 검증 |
 | `/doc-sync` | 코드 변경 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 |
 | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트) 하위호환 파괴 검사 + consumer 영향 실측 |
