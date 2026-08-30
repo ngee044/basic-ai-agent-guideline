@@ -89,7 +89,7 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 ### 2.4 `/create-cpp-project`
 
-`/cpp-project-init` 이 "최소 골격"이라면 이 스킬은 **사용자의 실제 포트폴리오 프로젝트 규약을 그대로 재현**합니다. 템플릿을 창작하지 않고 `~/yirang-fs-queue`(2026-08-05) · `~/CppToolkit`(2026-08-03, 메인 포트폴리오) · `~/yirang-taskforge`(2026-07-28) · `~/yirang-onnx`(2026-07-21)에서 원문을 추출했으며, 근거는 `references/conventions.md`에 `파일:줄` 로 남습니다. 규약이 갈리면 최신 프로젝트를 우선합니다.
+`/cpp-project-init` 이 "최소 골격"이라면 이 스킬은 **사용자의 실제 포트폴리오 프로젝트 규약을 그대로 재현**합니다. 템플릿을 창작하지 않고 `~/yirang-fs-queue`(2026-08-05) · `~/CppToolkit`(2026-08-03, 메인 포트폴리오) · `~/yirang-taskforge`(2026-07-28) · `~/yirang-onnx`(2026-07-21)에서 원문을 추출했으며, 근거는 `references/conventions.md`에 `파일:줄` 로 남습니다. 규약이 갈리면 최신 프로젝트를 우선합니다. 추출 시점 이후 원본 프로젝트에서 확립된 규약은 근거 커밋을 행에 명시해 `references/conventions.md` §2에 증분 추가합니다(D-34~D-35: yirang-fs-queue `5b6aacd`·`7dcead2`, 2026-08-30 — using 디렉티브 상세, 상주 잡 등록).
 
 아키타입 3종(원본 프로젝트):
 

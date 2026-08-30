@@ -268,7 +268,11 @@ namespace {{NAMESPACE}}
 - 모든 라이브러리 코드는 모듈 네임스페이스로 감쌉니다: `{{NAMESPACE}}`.
 - `NamespaceIndentation: All`에 따라 내부 내용을 한 단계 들여씁니다.
 - 네임스페이스 닫는 중괄호 뒤에는 주석으로 이름을 표기합니다: `} // namespace {{NAMESPACE}}`.
-- `.cpp`에서는 자주 쓰는 의존 네임스페이스를 파일 상단에서 `using`으로 끌어올 수 있습니다: `using namespace Utilities;`. **헤더에서는 `using namespace`를 금지**합니다.
+- **using 규칙 — `.cpp`는 디렉티브, 헤더는 수식.**
+  - `.cpp`는 include 블록(및 `using json = nlohmann::json;` 같은 별칭 선언) 뒤 파일 상단에 `using namespace Utilities;` 디렉티브를 두고, 본문에서는 `Utilities::` 접두사를 붙이지 않습니다.
+  - **헤더에서는 `using namespace`를 금지**합니다. 헤더는 이름을 `Utilities::`로 수식합니다(예: `auto configure(Utilities::ArgumentParser&& arguments) -> void;`). 헤더의 디렉티브는 그 헤더를 포함한 **모든 번역 단위로 이름이 번지기** 때문입니다.
+  - 특정 이름만 쓰는 파일에서도 `using Utilities::File;` 같은 개별 using 선언보다 **디렉티브 하나로 통일**합니다 — 같은 파일 안에서 수식/비수식 표기가 섞이는 것을 막습니다. 테스트·샘플 코드도 프로덕션 `.cpp`와 같은 규칙을 따릅니다.
+  - 디렉티브 대상은 `Utilities`처럼 파일 전반에서 반복 소비하는 유틸리티 네임스페이스 하나로 한정합니다. 그 밖의 모듈 네임스페이스(`Thread` 등)는 `.cpp` 본문에서도 수식을 유지해 어느 모듈의 이름인지 드러나게 합니다.
 
 ---
 
@@ -299,6 +303,68 @@ public:
 - 대기/통지는 `std::condition_variable`을 사용합니다.
 - ThreadPool은 우선순위(`Top`/`High`/`Normal`/`Low`/`LongTerm`) 기반 Job 스케줄링을 따릅니다. Job 콜백도 §7의 반환 규약(`std::expected<void, std::string>`)을 동일하게 적용합니다(`return {};` 성공 / `return std::unexpected("...")` 실패).
 - 시작/정지는 명시적 `start()` / `stop()`으로 제어합니다. **주의: 종료 API는 모듈마다 다릅니다.** ThreadPool은 **`wait_stop()`가 없고 `stop()` 자체가 블로킹**(워커 조인까지 대기, `stop(true)`는 대기 잡을 버리고 즉시 종료)입니다. 반면 Network/RabbitMQ/Kafka 등은 `wait_stop()`으로 대기 지점을 둡니다. 넘겨짚지 말고 모듈별 사용법(`module_usage_guide.md`)에서 종료 API를 확인합니다.
+
+### 11.1 상주 잡 (Resident Jobs) — 이름 있는 멤버 함수 + 위임 람다
+
+스레드를 붙잡고 도는 **상주 잡**(주기 sweep, 소비 루프, watcher 등)은 다음 형태로 등록합니다.
+
+- **잡 본문은 소유 클래스의 protected 멤버 함수**로 두고 snake_case 이름을 붙입니다. 본문을 익명 람다 안에 직접 쓰지 않습니다. 잡을 별도 Job 서브클래스로 빼면 매니저의 상태(중단 플래그·설정·핸들)를 외부에 열어야 하므로, 상태 소유자와 잡 본문을 같은 클래스에 둡니다.
+- 잡 본문 함수의 **반환 타입은 Job 콜백 계약과 동일하게** 둡니다 — 이 규약에서는 §7.1의 `std::expected<void, std::string>`입니다(콜백 계약이 레거시 tuple인 ThreadPool 세대를 소비할 때는 그 계약에 맞추되 §7.5의 전환 지침을 함께 확인합니다). 계약과 같으면 감싸는 람다가 `return 잡함수();` **한 줄 위임**이 됩니다.
+- `start()`가 `[this]` 캡처 람다로 감싸 push합니다. `ThreadPool::push`는 콜러블을 직접 받지 않으므로 항상 `std::make_shared<Thread::Job>(priority, callback, title)`로 감쌉니다.
+- **Job 제목 = 잡 함수명.** 로그의 `completed work <제목>`이 코드 지점을 1:1로 가리키게 합니다. 제목이 함수명과 다르면(예: 제목 `LeaseSweepWorker` vs 함수 `lease_sweep_job`) 로그→코드 추적이 끊어집니다.
+- 상주 잡의 우선순위는 `LongTerm`으로 하고, **잡 수만큼 전용 `LongTerm` 워커**를 pool 시작 전에 push합니다. 상주 잡은 주기 대기 중에도 워커를 점유하므로, `Normal`을 쓰면 같은 pool의 다른 `Normal` 잡이 영구히 굶습니다.
+- **워커 이름에 잡 함수명을 붙이지 않습니다.** JobPool은 우선순위로만 잡을 배분해 워커↔잡 짝이 고정되지 않습니다. 워커는 번호만 갖고(`sweep_worker_1` 등), 실행 주체 식별은 Job 제목이 담당합니다.
+- **push 헬퍼**(`push_<잡>_job()`)를 두어 `start()`와 재등록 꼬리가 같은 함수를 쓰게 합니다 — Job 제목↔본문 대응이 코드에 한 곳만 존재합니다.
+- 스레드를 점유하지 않는 일회성 통지 콜백(watcher의 `set_callback` 등)은 그대로 캡처 람다를 씁니다 — 이 규칙은 상주 잡에만 적용됩니다.
+
+반복 방식은 두 가지이며 **둘 다 정상 패턴**입니다. 잡의 성격으로 고릅니다.
+
+| 방식 | 대상 | 형태 |
+|------|------|------|
+| (A) `LongTerm` + `while` | consume·watcher 류 — 계속 대기·수신이 의도 | `while (running_)` 루프. 루프 안의 대기는 `sleep_for`가 아니라 `condition_variable::wait_for` + `running_` predicate — `stop()`이 즉시 깨울 수 있어야 합니다 |
+| (B) 자기 재등록 | 주기 sweep 류 — "한 주기 수행 → 대기 → 반복" | 루프문 없이 한 주기를 수행하고 대기한 뒤 **자신을 다시 push** |
+
+(B) 자기 재등록을 쓸 때의 규칙:
+
+- 함수 첫머리에서 `running_`을 검사해, 내려가 있으면 **재등록 없이 성공을 반환**합니다 — 잡이 자연히 소멸합니다.
+- **재등록은 반드시 대기 후에** 합니다. 순서를 뒤집으면 유휴 워커가 방금 push된 잡을 곧바로 집어 간격 없이 도는 hot loop가 됩니다.
+- 주기 대기는 `sleep_for`가 아니라 `condition_variable::wait_for` + `running_` predicate를 쓰는 전용 헬퍼(`wait_next_sweep` 등)로 묶습니다 — `stop()`의 `notify_all`이 즉시 깨웁니다.
+- 재등록도 대기가 잡 안에서 일어나므로 **대기 중에 워커가 해방되지 않습니다** — "잡 수만큼 워커" 규칙은 (A)/(B) 모두에 적용됩니다.
+- 재등록 push 실패는 `running_`으로 분기합니다. 종료 중(`stop()`이 JobPool을 잠근 뒤)의 실패는 정상이므로 조용히 넘기고, `running_`이 서 있는데 실패하면 그 잡이 영구 정지된 것이므로 반드시 `Error`로 남깁니다.
+- (B)를 도입하기 전에 **`ThreadPool::stop()`의 join-under-lock 교착**을 확인합니다. 잡 안의 push가 pool 뮤텍스를 기다리는데 `stop()`이 그 뮤텍스를 들고 join하면 서로 기다려 교착합니다 — `stop()`이 워커 목록을 스냅샷한 뒤 락을 놓고 join하는 구현인지 확인하고, 아니면 (B)를 쓰지 않습니다.
+
+```cpp
+// 잡 본문 — protected 멤버 함수. 루프문 없이 한 주기 → 대기 → 자신을 다시 push
+auto {{MODULE_NAME}}::cache_sweep_job(void) -> std::expected<void, std::string>
+{
+	if (!running_.load())
+	{
+		return {};	// 종료 중 — 재등록하지 않고 잡이 소멸합니다
+	}
+
+	sweep_expired_entries();
+
+	wait_next_sweep(config_.sweep_interval_ms);	// 재등록 전에 대기 (역순이면 hot loop)
+	push_cache_sweep_job();
+
+	return {};
+}
+
+// push 헬퍼 — start()와 재등록 꼬리가 이 함수를 함께 씁니다. Job 제목 = 잡 함수명
+auto {{MODULE_NAME}}::push_cache_sweep_job(void) -> void
+{
+	auto result = thread_pool_->push(std::make_shared<Thread::Job>(
+		Thread::JobPriorities::LongTerm,
+		[this]() -> std::expected<void, std::string> { return cache_sweep_job(); },
+		"cache_sweep_job"));
+	if (!result && running_.load())
+	{
+		// 종료 중 재등록 실패는 정상입니다(stop()이 JobPool을 잠급니다).
+		// running_ 상태의 실패는 이 잡의 영구 정지이므로 반드시 남깁니다.
+		Logger::handle().write(LogTypes::Error, std::format("cannot re-arm cache_sweep_job: {}", result.error()));
+	}
+}
+```
 
 ---
 
@@ -581,8 +647,9 @@ namespace {{NAMESPACE}}
 - [ ] 오류 규약 준수: 성공/실패만은 `std::expected<void, std::string>`, 데이터+실패는 `std::expected<T, std::string>`. 성공은 `return {};`(또는 `return value;`), 실패는 `std::unexpected("사유")`. 반환된 `expected`를 검사 없이 버리지 않았는지 확인.
 - [ ] `shared_ptr` 역참조 전 null 검사, 순환 참조는 `weak_ptr`로 차단.
 - [ ] 비동기/네트워크 경로에 예외 없음(예외 가능 지점은 `try/catch`로 감싸 반환값 변환).
-- [ ] 헤더 `#pragma once`, flat include(경로 접두어 없음), include 수동 정렬, 헤더에서 `using namespace` 없음.
+- [ ] 헤더 `#pragma once`, flat include(경로 접두어 없음), include 수동 정렬, 헤더에서 `using namespace` 없음(§9: `.cpp`는 상단 디렉티브 + 본문 비수식, 헤더는 `Utilities::` 수식).
 - [ ] 리소스 객체는 설정 → `start` → 사용 → `stop` → `reset` 순서(모듈별 종료 API 확인: ThreadPool은 `wait_stop` 없이 `stop()` 블로킹).
+- [ ] 상주 잡은 §11.1 준수: 본문이 protected 멤버 함수, `[this]` 한 줄 위임 람다, **Job 제목 = 잡 함수명**, 잡 수만큼 `LongTerm` 전용 워커(워커 이름에 잡 함수명 금지). 자기 재등록이면 대기 → push 순서와 `ThreadPool::stop()` join-under-lock 교착 확인.
 - [ ] 로깅은 `Logger` 싱글턴 + `std::format`, 적절한 `LogTypes` 레벨 사용.
 - [ ] 명령/메시지 라우팅은 핸들러 맵(§17)인가? `if / else if` 체인이 아닌지, 등록이 생성자에 모여 있는지 확인.
 - [ ] 미등록 명령·빈 명령/페이로드를 조용히 무시하지 않고 로그 + `std::unexpected`로 반환하는가? 오래 걸리는 핸들러는 ThreadPool로 위임했는가.

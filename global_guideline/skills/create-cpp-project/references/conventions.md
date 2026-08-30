@@ -86,6 +86,8 @@
 | D-31 | AI 무시 파일 3종 | fs-queue만 | **옵션(기본 미생성)** | 1/4 |
 | D-32 | `CMakePresets.json` | onnx만(+`build.sh` 가 `CMakeUserPresets.json` 재생성) | **옵션(기본 미생성)** | 1/4이며 가장 오래된 프로젝트. `build.sh` 와 설정이 이중화되어 드리프트 위험(실제로 onnx 문서가 구버전 상태) |
 | D-33 | LICENSE | MIT 3/4 바이트 동일 / 비상업 자작(CppToolkit) | **MIT** | 3/4 |
+| D-34 | `.cpp`의 `using namespace` 상세 | 상단 디렉티브 + 본문 비수식, 헤더는 수식(fs-queue `5b6aacd` 2026-08-30) / 개별 `using` 선언 혼용(fs-queue 구형 Tests) | **디렉티브 + 본문 비수식, 헤더는 `Utilities::` 수식, 개별 선언 대신 디렉티브 통일** | 추출 시점(`72ba077`) 이후 커밋에서 확립된 최신 규약. D-23(헤더 디렉티브 결함 관측)·교정 항목 7의 상세화 — 헤더 디렉티브는 포함한 모든 TU로 번짐 |
+| D-35 | 상주 잡(ThreadPool 상주 Job) 등록 | protected 멤버 함수 + `[this]` 위임 람다 + **Job 제목 = 잡 함수명** + 잡 수만큼 `LongTerm` 전용 워커, 주기 잡은 자기 재등록(fs-queue `7dcead2` 2026-08-30, ADR-14; 콜백 처리 원형은 RealTimeMessageChat `MainServer.cpp:117`) / 익명 람다 + 제목≠함수명(fs-queue 구형) | **전자** | 로그의 Job 제목 → 코드 1:1 추적. 자기 재등록은 `ThreadPool::stop()` join-under-lock 교착 수정을 전제(fs-queue `5b6aacd`의 `ThreadPool.cpp` 수정 + TestThreadPool 회귀). 콜백 반환 타입은 D-11 채택에 따라 `std::expected<void, std::string>` 로 표기 |
 
 ---
 

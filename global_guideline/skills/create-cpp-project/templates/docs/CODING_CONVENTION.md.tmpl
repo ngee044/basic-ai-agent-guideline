@@ -79,10 +79,11 @@
 | 항목 | 규약 |
 |------|------|
 | 문자열 조립 | `std::format` 전용. `+` 연결·`sprintf`·`ostringstream` 금지 |
-| `using namespace` | `.cpp` 에서만. **헤더에서 금지** |
+| `using namespace` | `.cpp` 상단 디렉티브 + 본문 비수식(`using namespace Utilities;` 꼴). **헤더에서 금지** — 헤더는 이름을 수식한다(헤더 디렉티브는 포함한 모든 TU로 번진다). 개별 `using` 선언보다 디렉티브 하나로 통일 |
 | 싱글턴 | 로거를 제외하고 만들지 않는다 |
 | 자기 참조 | `std::enable_shared_from_this` + `get_ptr()` 관용구 |
 | 동시성 | 상태 플래그는 `std::atomic`, 대기는 `condition_variable::wait_for`, 잠금은 `scoped_lock`/`lock_guard`. 수동 `lock()`/`unlock()` 금지 |
+| 상주 잡 (ThreadPool 사용 시) | 잡 본문은 소유 클래스의 protected 멤버 함수(반환 = Job 콜백 계약), `start()` 가 `[this]` 한 줄 위임 람다로 감싸 push. **Job 제목 = 잡 함수명**, 잡 수만큼 `LongTerm` 전용 워커(워커 이름에 잡 함수명 금지 — 번호만). 주기 잡은 자기 재등록(대기 → push 순서, `stop()` join-under-lock 교착 확인), consume/watcher 는 `LongTerm` + `while` — 둘 다 정상 |
 | 주석 | **WHY가 자명하지 않을 때만.** WHAT 주석(코드를 읽으면 아는 내용)을 쓰지 않는다. 코드·스크립트 주석은 영어, 문서는 한국어 |
 
 ## 7. 테스트

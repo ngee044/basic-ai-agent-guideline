@@ -122,9 +122,10 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 - **함수 시그니처**: 모든 함수/메서드는 후행 반환 타입(`auto name(params) -> Ret`)을 사용하고, 빈 매개변수는 `()`가 아니라 `(void)`로 명시합니다. getter/setter는 `get_`/`set_` 접두사 없이 같은 이름 오버로드(인자 있으면 setter, `(void) const`면 getter).
 - **명명**: 클래스/파일은 PascalCase, 함수/변수는 snake_case, 멤버 변수는 snake_case + `_` 접미사(필수) — getter/setter 오버로드에서 함수명과 멤버명을 구분하는 근거입니다.
 - **오류 처리**: `std::expected` 단일 체계입니다. 성공/실패만이면 `std::expected<void, std::string>`(성공 `return {};`), 데이터+실패면 `std::expected<T, std::string>`(성공 `return value;`). 실패는 두 경우 모두 `std::unexpected("사유")`이고, 하위 오류는 삼키지 않고 `return std::unexpected(result.error());`로 전파합니다. 비동기/네트워크 경로에서는 예외를 던지지 않습니다. 레거시 `tuple` 오류 반환은 신규 코드에 쓰지 않으며, 전환 지침은 `docs/CODING_CONVENTION.md` §7.5를 따릅니다.
-- **헤더/include**: 헤더 최상단은 `#pragma once`, include는 flat(`#include "Logger.h"` — 경로 접두어 금지), 프로젝트 헤더는 큰따옴표·표준/서드파티는 꺾쇠, `SortIncludes: false`이므로 수동 정렬. 헤더에서 `using namespace` 금지.
+- **헤더/include**: 헤더 최상단은 `#pragma once`, include는 flat(`#include "Logger.h"` — 경로 접두어 금지), 프로젝트 헤더는 큰따옴표·표준/서드파티는 꺾쇠, `SortIncludes: false`이므로 수동 정렬. 헤더에서 `using namespace` 금지 — `.cpp`는 상단 `using namespace Utilities;` 디렉티브 + 본문 비수식, 헤더는 `Utilities::` 수식(§9).
 - **빌드/링크(툴킷 3대 함정)**: 폴더명 ≠ 링크 타겟명 ≠ 네임스페이스(예: `ThreadPool/` → 타겟 `Thread` → ns `Thread`), vcpkg 패키지명 ≠ `find_package` 이름 ≠ 링크 타겟. `target_link_libraries`에는 타겟명을 씁니다. 매핑 표는 `docs/module_usage_guide.md`.
 - **수명주기**: 리소스 객체(Logger, ThreadPool, Network*, Redis, RabbitMQ, Kafka)는 명시적 `설정 → start → 사용 → stop → reset` 순서. 종료 API는 모듈마다 다릅니다(ThreadPool은 `wait_stop` 없이 `stop()`이 블로킹, Network/RabbitMQ/Kafka는 `wait_stop()`).
+- **상주 잡**: 잡 본문은 소유 클래스의 protected 멤버 함수로 두고, `start()`가 `[this]` 한 줄 위임 람다로 감싸 Job으로 push합니다(**Job 제목 = 잡 함수명**, 잡 수만큼 `LongTerm` 전용 워커). 반복은 두 방식 모두 정상 — consume/watcher는 `LongTerm` + `while`, 주기 sweep은 자기 재등록(대기 → push 순서, `ThreadPool::stop()` join-under-lock 교착 확인). 상세는 `docs/CODING_CONVENTION.md` §11.1.
 - **포맷**: `.clang-format`(GNU 기반, Tab 들여쓰기 폭 4, `UseTab: Always`, 170 컬럼, Allman 중괄호, `PointerAlignment: Left`)에 위임. 커밋 전 `clang-format -i`.
 
 ## ISO 문서
