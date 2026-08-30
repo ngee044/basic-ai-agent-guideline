@@ -90,6 +90,8 @@ cat docs/module_usage_guide.md 2>/dev/null | head -80
 | `cmake_minimum_required` | | 기존 샘플과 동일 값 |
 | `find_package` 필요 여부 | | 툴킷 타겟이 전파하지 않는 의존성을 쓰는가 |
 | 실행 파일 출력 경로 | | 루트 `CMAKE_RUNTIME_OUTPUT_DIRECTORY` |
+| **샘플 등록 절차 단계 수** | | `docs/module_usage_guide.md` 등의 "새 모듈/샘플 추가 절차" 절. **CMake 등록이 마지막 단계가 아닌 경우가 많습니다** |
+| **샘플 검증 문서** | | `docs/sample_test_cases.md` 같은 샘플별 TC 문서가 있는가. 있으면 기존 샘플이 빠짐없이 등재되어 있는가 |
 
 ---
 
@@ -136,6 +138,8 @@ cat docs/module_usage_guide.md 2>/dev/null | head -80
 | `Samples/<이름>/CMakeLists.txt` | `references/sample-conventions.md` §1.3 고정 골격 |
 | `Samples/CMakeLists.txt` (수정) | 등록 블록 **추가만**. 기존 행 재정렬·수정 금지 |
 | `Samples/<이름>/README.md` (선택) | 실행 방법이 자명하지 않을 때만(인프라·설정 파일 필요 등) |
+
+`docs/` 문서는 이 Phase 에서 만들지 않습니다 — Phase 7 에서 `iso-doc-writer` 가 담당합니다.
 
 소스 작성 규칙 — `references/sample-conventions.md` §1.5 관용구를 따릅니다.
 
@@ -188,7 +192,29 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 
 ---
 
-## Phase 7 — 최종 결정 제안
+## Phase 7 — 문서 갱신 (`iso-doc-writer`)
+
+**Phase 2 에서 확인한 샘플 등록 절차의 남은 단계를 여기서 이행합니다.** CMake 등록만으로 끝나는 프로젝트는 드뭅니다.
+
+| 대상 문서 | 조건 |
+|-----------|------|
+| `docs/sample_test_cases.md` (또는 동등한 샘플 TC 문서) | 문서가 존재하고 기존 샘플이 모두 등재되어 있으면 **필수**. 신규 샘플만 빠지면 그 샘플은 회귀 검증 대상에서 누락됩니다 |
+| 같은 문서의 "외부 서비스 환경 구성" 절 | 샘플이 Redis/RabbitMQ/PostgreSQL 등 인프라를 요구하는데 기동 절차가 없을 때 |
+| `docs/module_usage_guide.md` | 샘플을 만들며 **문서에 없던 API 함정**을 발견했을 때만. 사용법 자체가 바뀐 게 아니면 손대지 않습니다 |
+| 모듈 `README.md` | 샘플 목록을 나열하고 있으면 |
+
+`iso-doc-writer` 프롬프트에 반드시 포함합니다.
+
+- 갱신 대상 문서와 **손댈 절**(그 목록 밖의 문서를 만들지 말 것)
+- 샘플의 실제 동작 요약과 근거 `file:line`
+- Phase 5 에서 **실측한 실행 결과**(exit code, 로그 원문)와 **미검증 항목**(인프라 미가동 등)
+- "없는 동작을 지어내지 말 것. 모든 TC 는 샘플 소스에서 확인 가능해야 함"
+
+갱신 대상이 하나도 없으면 "문서 갱신 불필요"로 명시하고 넘어갑니다(불필요한 문서 생성 금지).
+
+---
+
+## Phase 8 — 최종 결정 제안
 
 `AskUserQuestion` 으로 묻습니다. **사용자 결정 없이 이 스킬을 종료하지 않습니다.**
 
@@ -196,7 +222,7 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 - **수정** — 지적한 부분을 고칩니다(무엇을 고칠지 받아 Phase 4 로 복귀)
 - **폐기** — 생성 파일을 삭제하고 `Samples/CMakeLists.txt` 등록을 되돌립니다
 
-폐기 시 되돌릴 대상을 정확히 알아야 하므로, Phase 4 에서 만든 파일 목록과 수정한 행을 보고에 남겨둡니다.
+폐기 시 되돌릴 대상을 정확히 알아야 하므로, Phase 4 에서 만든 파일 목록과 Phase 4·7 에서 수정한 행을 보고에 남겨둡니다.
 
 ---
 
@@ -229,6 +255,10 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 ## 리뷰 (/code-review)
 - 지적 N건 → 반영 N건 / 반박 N건(사유)
 
+## 문서 갱신 (iso-doc-writer)
+- docs/sample_test_cases.md — §8 RedisSample 신설(TC-8.1~8.5), 외부 서비스 환경 구성에 Redis 추가
+- (없으면 "갱신 불필요"와 사유)
+
 ## 라이브러리 본체 발견 사항 (수정하지 않음)
 - Redis/RedisClient.h:88 — 선언만 있고 정의 없음 → 사용자 판단 필요
 
@@ -245,9 +275,10 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 
 - **한 세션에 라이브러리 1개.** 여러 개를 한꺼번에 만들지 않습니다.
 - **라이브러리 본체·기존 샘플을 수정하지 않습니다.** `Samples/CMakeLists.txt` 는 등록 블록 추가만 허용합니다.
+- 코드 산출물은 Phase 4 의 3개(+선택 1개)로 제한하되, **`docs/` 갱신은 Phase 7 에서 별도로 수행합니다.** 샘플 추가는 CMake 등록으로 끝나지 않습니다.
 - **추측 금지.** `code-researcher` 가 확정하지 못한 API 는 샘플에 넣지 않고 시나리오를 줄입니다.
 - **커밋·PR 생성 금지**(사용자가 직접 수행).
 - 접속 정보·자격증명 하드코딩 금지 — CLI 인자 또는 설정 파일로 받습니다.
 - 샘플에 `enable_testing()`·`add_test` 를 넣지 않습니다. 샘플과 테스트는 목적이 다릅니다(참조 문서 §4). 테스트가 필요하면 보고에 남기고 사용자 판단에 맡깁니다.
 - 대상 프로젝트가 `examples/` 를 쓰면 그 이름을 유지합니다. `Samples/` 로 바꾸지 않습니다.
-- 사용자 결정(Phase 7) 없이 종료하지 않습니다.
+- 사용자 결정(Phase 8) 없이 종료하지 않습니다.

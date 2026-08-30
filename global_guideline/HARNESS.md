@@ -117,9 +117,9 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 라이브러리의 **사용법 안내 산출물**을 만듭니다. 대상 라이브러리를 지정받지 않으면 "샘플이 없는 CMake 라이브러리 타겟"을 실측해 후보로 제시하고 질문합니다. **한 번에 하나만** 작업하며, 여러 개를 고르면 첫 대상만 완료하고 나머지는 대기 목록으로 보고합니다.
 
-절차: 대상 확정(질문) → 규약 실측 → `code-researcher`로 API 사실 확정 → 생성 → `cpp-build-verifier`로 빌드·실행 검증 → `/code-review` → **사용자 최종 결정(유지/수정/폐기)**.
+절차: 대상 확정(질문) → 규약 실측 → `code-researcher`로 API 사실 확정 → 생성 → `cpp-build-verifier`로 빌드·실행 검증 → `/code-review` → `iso-doc-writer`로 문서 갱신 → **사용자 최종 결정(유지/수정/폐기)**.
 
-만드는 파일은 `Samples/<이름>/<이름>.cpp`, `Samples/<이름>/CMakeLists.txt`, `Samples/CMakeLists.txt` 등록 블록 3개(+선택 `README.md`)뿐입니다. **라이브러리 본체와 기존 샘플은 수정하지 않으며**, 본체 결함을 발견하면 고치지 않고 보고해 사용자 판단을 받습니다.
+코드 산출물은 `Samples/<이름>/<이름>.cpp`, `Samples/<이름>/CMakeLists.txt`, `Samples/CMakeLists.txt` 등록 블록 3개(+선택 `README.md`)뿐입니다. 다만 **샘플 추가는 CMake 등록으로 끝나지 않습니다** — 대상 프로젝트의 샘플 등록 절차(예: CppToolkit `docs/module_usage_guide.md` §5.3 절차 6 → `docs/sample_test_cases.md` TC 추가)를 Phase 2에서 확인해 Phase 7에서 이행합니다. **라이브러리 본체와 기존 샘플은 수정하지 않으며**, 본체 결함을 발견하면 고치지 않고 보고해 사용자 판단을 받습니다.
 
 규약은 `skills/create-sample-project/references/sample-conventions.md`에 실측(`파일:줄`)으로 있습니다 — CppToolkit `Samples/` 8개(13줄 고정 CMake 골격, 모듈 옵션 AND `BUILD_SAMPLES` 조건부 등록, 샘플 내 `find_package` 0건, 폴더명 ≠ 링크 타겟명)와 yirang-fs-queue 변형(kebab-case 이름, 다중 파일, 직접 `find_package`)의 차이를 표로 대조합니다. 대상 프로젝트에 기존 샘플이 있으면 **그 패턴이 1순위**이고 참조 문서는 그 다음입니다. `examples/`를 쓰는 프로젝트(`~/yirang-onnx`)는 그 이름을 유지합니다.
 
