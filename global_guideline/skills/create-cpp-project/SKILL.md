@@ -232,7 +232,9 @@ grep -n "builtin-baseline" .CppToolkit/vcpkg.json
 
   ```cmake
   # CppToolkit 서브모듈: 사용하는 모듈만 켠다.
-  set(BUILD_THREAD_LIB ON CACHE BOOL "Build thread library")
+  # 주의: Utilities 와 ThreadPool(타겟 Thread) 은 툴킷 루트가 옵션 없이 add_subdirectory 하므로
+  #       아래 값과 무관하게 항상 빌드된다. BUILD_THREAD_LIB 는 ThreadSample 등록만 좌우한다.
+  set(USE_ENCRYPT_LIBS ON CACHE BOOL "Use encrypt library")
   set(BUILD_NETWORK_LIB OFF CACHE BOOL "Build network library")
   set(BUILD_DATABASE_LIB OFF CACHE BOOL "Build database library")
   set(BUILD_REDIS_LIB OFF CACHE BOOL "Build redis library")
@@ -242,14 +244,18 @@ grep -n "builtin-baseline" .CppToolkit/vcpkg.json
   set(BUILD_SAMPLES OFF CACHE BOOL "Build samples")
   ```
 
-  Phase 1의 인프라 응답에 따라 `ON`으로 바꿉니다. **명시하지 않은 옵션은 서브모듈 기본값(대부분 `ON`)을 따르므로, 쓰지 않는 모듈은 반드시 `OFF`로 적어야 빌드 시간이 줄어듭니다.**
-- **툴킷 타겟명 ≠ 디렉터리명**: `ThreadPool/` → 타겟 `Thread`. 링크 시 이 매핑을 지켜야 합니다(실측: `.CppToolkit/ThreadPool/CMakeLists.txt:3`). 전체 매핑은 `.CppToolkit/docs/module_usage_guide.md` §2 표를 읽어 확인합니다.
+  Phase 1의 인프라 응답에 따라 `ON`으로 바꿉니다. **명시하지 않은 옵션은 서브모듈 기본값(`BUILD_AWS_LIB`만 `OFF`, 나머지 8개는 `ON` — 실측 `.CppToolkit/CMakeLists.txt:18-26`)을 따르므로, 쓰지 않는 모듈은 반드시 `OFF`로 적어야 빌드 시간이 줄어듭니다.**
+
+  **옵션 OFF = 미빌드가 성립하는 모듈은 Network/Database/Redis/RabbitMQ/Kafka/AWS 뿐입니다.** `Utilities` 와 `ThreadPool`(타겟 `Thread`)은 툴킷 루트 `CMakeLists.txt:28-29` 에서 무조건 `add_subdirectory` 되므로 **항상 빌드됩니다**. 따라서 `{{VCPKG_DEPS}}` 를 산정할 때 두 모듈의 전이 의존은 **모든 옵션이 OFF 여도 반드시 포함**해야 합니다. 빠지면 configure 단계에서 실패합니다.
+
+  `USE_ENCRYPT_LIBS` 는 기본 `ON` 이지만 목록에 없어서 "안 쓰는 건 OFF" 지침을 그대로 따르면 OFF 로 내려질 위험이 있습니다. OFF 로 내리면 항상 빌드되는 `ThreadPool/Job.cpp` 의 `Converter::to_base64` 가 `#ifdef USE_ENCRYPT_MODULE` 안에 갇혀 **컴파일 실패**합니다(`yirang-onnx/CMakeLists.txt:16-18` 이 실제로 밟은 함정).
+- **툴킷 타겟명 ≠ 디렉터리명**: `ThreadPool/` → 타겟 `Thread`. 링크 시 이 매핑을 지켜야 합니다(실측: `.CppToolkit/ThreadPool/CMakeLists.txt:3`). **`.CppToolkit/docs/` 는 툴킷 `.gitignore:65` 로 무시되어 서브모듈에는 `sample_test_cases.md` 만 존재합니다 — `module_usage_guide.md` 가 있다고 가정하지 마십시오.** 전체 매핑은 각 모듈의 `<모듈>/CMakeLists.txt` 첫 줄 `set(LIBRARY_NAME …)` 을 직접 grep 해 확인합니다: `grep -n "set(LIBRARY_NAME" .CppToolkit/*/CMakeLists.txt`.
 - `.clang-format`은 툴킷에서 복사하고 **반드시 유효성을 확인**합니다.
   ```bash
   cp .CppToolkit/.clang-format .clang-format
   printf 'int main(){}\n' | clang-format --style=file:.clang-format >/dev/null && echo "clang-format OK"
   ```
-- 최종 보고에 참고 위치를 안내합니다: `.CppToolkit/docs/code_convention.md`, `.CppToolkit/docs/module_usage_guide.md`(§5 "CMake 작성 규약(고정)"), `.CppToolkit/Samples/`.
+- 최종 보고에 참고 위치를 안내합니다: `.CppToolkit/Samples/`, `.CppToolkit/docs/sample_test_cases.md`, `.CppToolkit/CLAUDE.md`. **`.CppToolkit/docs/code_convention.md` · `module_usage_guide.md` 는 툴킷 `.gitignore` 대상이라 서브모듈에 없습니다** — 존재를 확인(`ls .CppToolkit/docs/`)한 뒤에만 안내합니다.
 
 브랜치: CppToolkit은 프로젝트별 브랜치를 쓰는 관례가 있습니다. 지정이 없으면 기본 브랜치로 추가하고, 보고에서 `git submodule set-branch` 안내를 남깁니다.
 
@@ -369,7 +375,7 @@ cd build && ctest --output-on-failure --no-tests=error
 ## 생성 완료: {{PROJECT_NAME}}
 - 아키타입: modular-app (원본 규약: yirang-fs-queue)
 - CppToolkit submodule: 포함(.CppToolkit @ abc1234, 브랜치 main) | 미포함
-- 켜진 툴킷 모듈: Thread, Redis (나머지 OFF)
+- 툴킷 모듈: 항상 빌드 Utilities·Thread / 명시 ON Redis / 나머지 OFF
 - vcpkg baseline: `40f3c709…` (출처: .CppToolkit/vcpkg.json | ~/vcpkg HEAD)
 - 질문 방식: AskUserQuestion | ask_submodule.sh | 무응답 → 기본값
 - 정적 검사: verify_project.sh 전 항목 통과 | 실패 N건

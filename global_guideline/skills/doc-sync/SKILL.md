@@ -16,15 +16,18 @@ user-invocable: true
 
 `/code-review`와 같은 규칙으로 변경 범위를 판별합니다(작업 브랜치 ≠ 기본 브랜치 → PR 단위 `merge-base..HEAD` + 미커밋 변경, 기본 브랜치 → 커밋 단위).
 
+문서 루트는 사용자 지정 경로 → 프로젝트가 명시한 경로 → 프로젝트 `docs/` 순으로 확정합니다. 아래 `DOC_ROOT`는 확정한 실제 경로이며 모든 인벤토리·부재 판정·작성/감사에 같은 경로를 전달합니다.
+
 ```bash
+DOC_ROOT=docs  # 지정 경로가 있으면 그 실제 경로로 설정
 git rev-parse --abbrev-ref HEAD
 git symbolic-ref --quiet refs/remotes/origin/HEAD | sed 's|refs/remotes/origin/||'
 git diff --stat <범위>
-ls docs/ 2>/dev/null
+ls "$DOC_ROOT" 2>/dev/null
 ```
 
 - 변경이 없으면 그 사실을 보고하고 종료합니다.
-- `docs/`에 ISO 문서가 하나도 없으면: 문서 체계 부재를 보고하고 종료합니다. 요구사항이 확정된 상태라면 `iso-doc-writer`로 최초 작성을 **제안**만 합니다(빈 문서 5종 일괄 생성 금지).
+- 확정한 문서 루트에 ISO 문서가 하나도 없으면: 문서 체계 부재를 보고하고 종료합니다. 요구사항이 확정된 상태라면 `iso-doc-writer`로 최초 작성을 **제안**만 합니다(빈 문서 5종 일괄 생성 금지).
 
 ---
 
@@ -51,7 +54,7 @@ diff를 읽고 변경 유형별로 대상 문서를 판정합니다.
 
 `iso-doc-writer` 에이전트를 호출합니다. 프롬프트에 **반드시 포함**:
 
-- 갱신 대상 문서 목록과 각 문서에서 손댈 절
+- 확정한 문서 루트, 갱신 대상 문서 목록과 각 문서에서 손댈 절
 - 변경 의도(사용자 요청 요약), diff 요약, 근거 file:line
 - "대상 목록 외의 문서를 만들지 말 것"
 
@@ -59,7 +62,7 @@ diff를 읽고 변경 유형별로 대상 문서를 판정합니다.
 
 ## Phase 3 — 독립 감사 (doc-traceability-auditor)
 
-갱신이 끝나면 `doc-traceability-auditor`를 호출해 **갱신된 문서와 RTM 전체**를 감사합니다.
+갱신이 끝나면 `doc-traceability-auditor`를 호출해 같은 문서 루트의 **갱신된 문서와 RTM 전체**를 감사합니다.
 
 작성자와 감사자를 분리하는 것이 이 스킬의 존재 이유입니다 — `iso-doc-writer`의 자체 확인만으로 끝내지 않습니다.
 

@@ -96,7 +96,7 @@ grep -n "builtin-baseline" .CppToolkit/vcpkg.json
   printf 'int main(){}\n' | clang-format --style=file:.clang-format >/dev/null && echo "clang-format OK"
   ```
   실패하면 원인을 고칩니다. 알려진 사례: `Standard: c++23` 은 clang-format 이 받지 않는 값이어서(clang-format 22 기준 `unknown enumerated scalar`) **설정 파일 전체가 무시되고 포맷팅이 동작하지 않습니다.** `Standard: Latest` 로 바꿉니다. 이 경우 툴킷 원본도 같은 문제를 갖고 있다는 사실을 최종 보고에 적습니다(툴킷 파일 자체는 수정하지 않음).
-- 참고용으로 `.CppToolkit/docs/code_convention.md`, `.CppToolkit/docs/module_usage_guide.md`, `.CppToolkit/Samples/` 위치를 최종 보고에 안내합니다.
+- 참고용으로 `.CppToolkit/CLAUDE.md`, `.CppToolkit/Samples/`, `.CppToolkit/docs/sample_test_cases.md` 위치를 최종 보고에 안내합니다. **`.CppToolkit/docs/` 는 툴킷 `.gitignore:65` 로 무시되어 `code_convention.md`·`module_usage_guide.md` 는 서브모듈에 존재하지 않습니다** — `ls .CppToolkit/docs/` 로 확인한 파일만 안내합니다.
 
 `{{USE_TOOLKIT}}` = `ON`, `{{TOOLKIT_BLOCK}}` = 아래 블록:
 

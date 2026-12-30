@@ -27,22 +27,23 @@ git status --porcelain | head
 - `go.mod`의 `go` directive가 설치된 toolchain보다 높으면 게이트 실행 전에 **버전 불일치**로 보고합니다.
 - 프로젝트에 Makefile·스크립트가 있으면 **읽어서** 프로젝트가 정의한 게이트(타겟명·플래그·빌드 태그)를 우선 사용합니다. 임의 플래그를 추측해 쓰지 않습니다.
 - `go.work`가 있으면 워크스페이스 모드임을 인지하고, 어느 모듈을 검사했는지 보고에 명시합니다.
+- CI·프로젝트 지침에서 지원 플랫폼과 완료 runner를 확인합니다. 프로젝트가 정의한 게이트가 우선이며 아래 명령은 기본 예시입니다. 빌드 산출물·캐시는 허용하지만 소스·설정·의존성 정의는 수정하지 않습니다.
 
 ---
 
-## 2. 게이트 실행 (순서 고정)
+## 2. 게이트 실행 (프로젝트 runner가 없으면 다음 순서)
 
 ```bash
 # 1) 포맷 — 위반 파일 목록만 확인 (수정은 main session)
 gofmt -l .
 # 2) 정적 분석
-go vet ./... 2>&1 | tail -40
+go vet ./...
 # 3) 린트 — 바이너리와 설정 파일이 모두 있을 때만
-golangci-lint run ./... 2>&1 | tail -40
+golangci-lint run ./...
 # 4) 컴파일
-go build ./... 2>&1 | tail -40
+go build ./...
 # 5) 테스트 (레이스 검출 포함)
-go test -race ./... 2>&1 | tail -60
+go test -race ./...
 ```
 
 - **gofmt**: 출력(위반 파일)이 있으면 파일 목록과 "`gofmt -w` 실행 필요" 한 줄로만 보고합니다. 개별 포맷 지적은 하지 않습니다(`.clang-format` 위임과 같은 원칙).
@@ -51,6 +52,8 @@ go test -race ./... 2>&1 | tail -60
 - 외부 인프라(Redis/RabbitMQ/PostgreSQL 등)가 필요한 테스트는 가드(`t.Skip`, `os.Getenv`, 빌드 태그)를 확인하고, 인프라 부재로 실패한 것은 "환경 부재"로 분류해 실제 결함과 구분합니다.
 - `-race`가 환경 문제(CGO 비활성 등)로 실행 불가면 `go test ./...`로 폴백하고 **레이스 미검증**을 명시합니다.
 - 앞 게이트가 실패해도 가능한 뒤 게이트까지 실행해 전체 현황을 보고합니다(컴파일 실패 시 테스트는 "미도달"로 표기).
+- 명령별 cwd·환경·원 종료 코드를 보존합니다. 로그 요약 파이프의 종료 코드를 통과 근거로 쓰지 않습니다. 등록/실행/PASS/FAIL/SKIP와 미실행 사유를 나누고, `no test files`가 의도된 상태인지 기존 테스트 탐색 실패인지 확인합니다.
+- 기존 격리 통합/E2E runner는 사용자 요청의 검증 범위와 프로젝트 조건에 따라 실행합니다. 필요한 환경이 없으면 미검증으로 기록하며, 생성한 프로세스·리소스만 정리하고 운영·공유 자원은 변경하지 않습니다.
 
 ---
 
@@ -76,6 +79,7 @@ go test -race ./... 2>&1 | tail -60
 ## 검증 결과
 - 플랫폼: Darwin (arm64), go1.24.x
 - 모듈: github.com/org/project (go 1.24)
+- 명령별 cwd·환경·종료 코드: (실측)
 
 | 게이트 | 결과 |
 |--------|------|
@@ -97,7 +101,8 @@ internal/api/handler.go:52:9: undefined: userService
 - (발견 시 두 고루틴의 file:line과 공유 변수)
 
 ## 테스트
-- 12/14 통과. 실패: TestOrderFlow (환경 부재 — PostgreSQL 연결 실패, 실제 결함 아님으로 분류)
+- 등록/실행/PASS/FAIL/SKIP: 실제 수치·집계 단위, 미실행/미확인 사유
+- 실패: TestOrderFlow (PostgreSQL 연결 실패 — 환경 부재로 분류, 코드 결함 여부는 미확인)
 
 ## 미검증 항목
 - 통합 테스트 (인프라 필요), Linux/Windows 빌드
@@ -107,7 +112,7 @@ internal/api/handler.go:52:9: undefined: userService
 
 ## 5. 금지 사항
 
-- 코드·`go.mod`·`go.sum` 수정 (Edit/Write 도구 없음)
+- 코드·설정·`go.mod`·`go.sum` 수정 (역할 정책이며 도구 권한 격리와 별개)
 - `go mod tidy`, `go get`, `go clean -modcache` 등 모듈 상태를 바꾸는 명령 — 필요성만 보고합니다
 - 설정 없는 golangci-lint를 기본값으로 임의 실행
 - 게이트를 실행하지 않은 채 통과 추정

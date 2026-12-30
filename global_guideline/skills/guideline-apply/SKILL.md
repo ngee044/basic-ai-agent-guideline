@@ -1,6 +1,6 @@
 ---
 name: guideline-apply
-description: 대상 프로젝트에 언어별 가이드라인 템플릿(CLAUDE.md, CODING_CONVENTION.md, ISO_DOCUMENTS_CONVENTION.md)을 배치한다. 언어(go.mod/pyproject.toml/CMakeLists.txt)를 자동 판별해 basic-ai-agent-guideline 레포에서 복사하고, 자동 확보 가능한 값과 짧은 인터뷰로 플레이스홀더를 치환하며, .gitignore를 갱신하고 잔존 토큰을 검증한다. MSA 시스템이면 msa_guideline도 함께 배치한다.
+description: 프로젝트와 하위 서비스의 C++·Go·Python·TypeScript 구성을 판별해 언어별 지침·규약·ISO 문서 템플릿을 배치한다. 기존 지침과 문서 Git 정책을 보존하고 플레이스홀더를 실제 값으로 치환한다.
 user-invocable: true
 ---
 
@@ -27,13 +27,18 @@ ls CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMENTS_CONVENTION.md 2>/dev/n
 | 대상에 `CLAUDE.md` 또는 `docs/` 규약이 이미 존재 | **덮어쓰지 않음.** 기존 파일 목록을 보여주고 사용자 판단(해당 파일 건너뜀 / 중단) |
 | git 저장소가 아님 | 경고 후 진행 가능(파일 배치 자체는 유효, Phase 4의 .gitignore는 생략) |
 
+이미 기존 파일 보존·확장 범위를 사용자가 정했다면 그 지시에 따라 진행합니다. 문서 목적지 기본값은 `docs/`이며 사용자 지정 경로가 있으면 그 경로를 사용하고 실제 링크도 맞춥니다.
+
 ---
 
 ## Phase 1 — 언어·구성 판별
 
 ```bash
-ls go.mod pyproject.toml requirements.txt CMakeLists.txt vcpkg.json 2>/dev/null
-ls -d services/ apps/ 2>/dev/null      # 복수 서비스 여부
+rg --files --hidden -g 'go.mod' -g 'pyproject.toml' -g 'requirements.txt' \
+  -g 'CMakeLists.txt' -g 'vcpkg.json' -g 'package.json' \
+  -g '!**/node_modules/**' -g '!**/.next/**' -g '!**/build*/**' \
+  -g '!**/.venv/**' -g '!**/vendor/**' -g '!**/vcpkg_installed/**'
+git submodule status 2>/dev/null
 ```
 
 | 감지 | 사용 템플릿 |
@@ -41,13 +46,17 @@ ls -d services/ apps/ 2>/dev/null      # 복수 서비스 여부
 | `go.mod` | `golang_guideline/` |
 | `pyproject.toml` (또는 `requirements.txt`) | `python_guideline/` |
 | `CMakeLists.txt` / `vcpkg.json` | `cpp_guideline/` |
+| `package.json` (TS/JS 소스·tsconfig·프레임워크 의존성 확인) | `typescript_guideline/` |
 
-- 복수 언어가 감지되거나 아무것도 감지되지 않으면 `AskUserQuestion`으로 확인합니다.
-- 서비스 디렉터리가 여럿이거나 사용자가 MSA를 언급하면 `msa_guideline/` 포함 여부를 함께 묻습니다.
+- 서브모듈과 의존성의 manifest를 적용 대상에서 제외합니다. `Interface/{golang,python,js}` 등 하위 서비스와 `package.json`의 workspaces를 확인해 실제 언어별 적용 위치를 표로 정합니다. JS만 사용하는 서비스에 TS 컴파일 옵션을 강제하지 않습니다.
+- 복수 언어이면 기존 시스템 지침과 `docs/conventions/` 같은 언어별 규약 배치를 우선합니다. 상위 지침과 언어 지침을 같은 파일에 덮어쓰지 않습니다. 대상이 불분명할 때만 질문합니다.
+- 서비스가 여럿이라는 이유만으로 MSA 템플릿을 적용하지 않습니다. 기존 아키텍처나 사용자 요청에 MSA가 있을 때 `msa_guideline/`을 함께 사용합니다.
 
 ---
 
 ## Phase 2 — 복사
+
+아래 명령은 기본 `docs/` 배치 예시입니다. 사용자 지정 목적지·서비스별 규약 위치가 있으면 복사·치환·검증 명령의 모든 경로와 생성 문서의 참조 경로를 실제 위치로 맞춥니다.
 
 ```bash
 mkdir -p docs
@@ -64,6 +73,9 @@ MSA 포함 시 추가:
 | `msa_guideline/MSA_ARCHITECTURE.md`, `msa_guideline/ISO_MSA_CONVENTION.md` | `docs/` |
 
 - 이미 존재하는 파일은 건너뛰고 보고합니다(Phase 0의 판단에 따름).
+- TypeScript 판은 `typescript_guideline/references/typescript-frameworks.md`도 규약 문서 옆 `references/typescript-frameworks.md`에 복사합니다. Next.js/NestJS 참고 절은 실제 프레임워크에 해당할 때만 적용합니다.
+- 두 제품을 함께 쓰는 프로젝트에서는 공통 지침의 정본을 한 곳에 둡니다. 기존 `CLAUDE.md` → `@AGENTS.md` 연결은 유지합니다. 새 CLAUDE 정본을 배치했다면 Codex의 `AGENTS.md`에는 같은 `CLAUDE.md`와 규약을 읽도록 안내하는 짧은 진입 지침을 둡니다. Codex fallback 설정이 두 문서의 자동 병합을 뜻하지는 않습니다. 두 진입 문서에 전체 규약을 중복 복사하지 않습니다.
+- 하네스 자체 배포는 원본의 `/harness-sync` 절차에서 양쪽 제품 형식으로 변환합니다. 프로젝트 산출물 `CLAUDE.md`·`AGENTS.md`의 이름이나 내용을 제품 경로 치환으로 일괄 변경하지 않습니다.
 
 ---
 
@@ -91,13 +103,13 @@ grep -ohE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMEN
 
 ## Phase 4 — .gitignore
 
-전역 지침(기본 분석 규칙 5)에 따라 `docs/`, `CLAUDE.md`, `.claude/`, `.codex/`를 `.gitignore`에 추가합니다.
+먼저 프로젝트 지침·기존 추적 상태·사용자 요청에서 문서 Git 정책을 확인합니다. 문서를 추적하는 프로젝트에는 제외 규칙을 추가하지 않습니다. 별도 정책이 없으면 전역 기본에 따라 `docs/`, `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`의 로컬 보관 여부를 확인하고 필요한 제외 규칙만 추가합니다. 사용자가 저장소 밖 목적지를 지정했다면 그 경로를 프로젝트 `.gitignore`에 넣지 않습니다.
 
 ```bash
 grep -n "^docs/\|^CLAUDE\.md\|^\.claude/" .gitignore 2>/dev/null   # 이미 있는 항목은 중복 추가하지 않음
 ```
 
-- 팀이 문서를 커밋해 공유하길 원하면(사용자가 밝힌 경우) 추가하지 않습니다. 어느 쪽이든 결과와 의미(문서가 로컬 전용인지)를 보고에 명시합니다.
+- 문서를 이미 추적 중이면 `.gitignore`를 추가해도 추적이 해제되지 않습니다. `git rm --cached` 등 기존 추적 상태 변경은 수행하지 않습니다. 적용한 정책과 근거를 결과에 명시합니다.
 
 ---
 

@@ -24,6 +24,7 @@ grep -n "CMAKE_CXX_STANDARD" CMakeLists.txt
 - `docs/code_convention.md` — 명명·오류 처리·include·수명 관리 규약
 - `docs/module_usage_guide.md` — 모듈 API 사용법, CMake 등록 절차, vcpkg 패키지 ↔ `find_package` ↔ 링크 타겟 매핑
 - 기존 코드의 실제 관례 — 같은 문제를 이미 해결한 코드가 있으면 그것이 정답입니다. `Grep`으로 유사 구현을 찾습니다.
+- 규약 파일명이 다르면 `docs/CODING_CONVENTION.md`·`docs/CODE_CONVENTIONS.md`·`docs/conventions/`도 확인합니다. 전역 예시보다 해당 프로젝트·계층의 실제 반환 계약과 설치된 버전 문서를 우선합니다.
 
 ### 1.2 자체 라이브러리 (2순위)
 
@@ -38,6 +39,7 @@ ls <toolkit>/docs/
 - **`Samples/` 는 1급 근거입니다.** 모듈 사용법은 문서보다 샘플 코드가 정확합니다.
 - 모듈 헤더(`<toolkit>/<Module>/*.h`)에서 실제 시그니처를 직접 확인합니다.
 - 모듈별 `README.md`가 있으면 함께 읽습니다.
+- 서브모듈은 **현재 체크아웃된 커밋**의 헤더·Samples·CMake 타겟이 기준입니다. 문서·샘플이 헤더와 다르면 불일치를 보고하고 현재 시그니처를 명시합니다. `expected`/`tuple`, 디렉터리명/링크 타겟명을 다른 프로젝트에서 가져와 추정하거나 일괄 변환을 권하지 않습니다.
 
 ### 1.3 표준 라이브러리 (std)
 
@@ -105,7 +107,7 @@ git blame -L <start>,<end> <파일>        # 특정 줄의 유래
 - (호출자가 요청한 질문을 그대로 명시)
 
 ## 결론 (먼저)
-1. `std::expected<T,E>`는 C++23이며 이 프로젝트는 C++23(CMakeLists.txt:3)이므로 사용 가능. 툴체인 프로브 통과(Apple clang 17).
+1. `std::expected<T,E>`는 C++23이며 이 프로젝트는 C++23(CMakeLists.txt `set(CMAKE_CXX_STANDARD 23)`)이므로 사용 가능. 툴체인 프로브 통과(Apple clang 17).
 2. ...
 
 ## 근거
@@ -113,7 +115,7 @@ git blame -L <start>,<end> <파일>        # 특정 줄의 유래
 |---|------|------|--------|
 | 1 | `std::expected`는 `<expected>` 헤더, C++23 도입 | https://en.cppreference.com/w/cpp/utility/expected | 확인 |
 | 2 | 프로젝트 오류 규약은 `std::expected<void, std::string>`, 성공 `{}` / 실패 `std::unexpected("사유")` | docs/code_convention.md §7.1 | 확인 |
-| 3 | 동일 패턴 기존 구현 | ThreadPool/ThreadPool.cpp:64 | 확인 |
+| 3 | 동일 패턴 기존 구현 | ThreadPool/ThreadPool.cpp `ThreadPool::push(std::shared_ptr<Job>)` (실측 :51-59) | 확인 |
 | 4 | libc++의 `std::format` 완전 지원 여부 | 컴파일 프로브 통과, 단 `std::print`는 미지원 | 실측 |
 
 ## 사용 예시 (프로젝트 규약에 맞춘 형태)
@@ -127,7 +129,7 @@ auto push(std::shared_ptr<Job> job) -> std::expected<void, std::string>
 	return job_pool_->push(job);
 }
 ```
-(출처: ThreadPool/ThreadPool.cpp:64 관례를 따름)
+(출처: ThreadPool/ThreadPool.cpp `ThreadPool::push(std::shared_ptr<Job>)` 관례를 따름)
 
 ## 주의 사항 / 함정
 - MSVC에서는 `<format>`에 `/utf-8` 필요 — win 빌드 확인 필요

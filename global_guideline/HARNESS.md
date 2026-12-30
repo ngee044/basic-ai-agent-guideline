@@ -1,6 +1,6 @@
-# Claude Code 하네스 (Agents / Skills)
+# Codex·Claude 공통 하네스 (Agents / Skills)
 
-사용자 전역(`~/.claude/`)에 배치하는 **실행 가능한 하네스**입니다. `CLAUDE.md`가 "무엇을 지켜야 하는가"(지침)라면, 하네스는 "그 지침을 어떤 절차로 수행하는가"(스킬)와 "누가 수행하는가"(에이전트)를 담습니다.
+사용자 전역(`~/.codex/`, `~/.claude/`)에 배포하는 **실행 가능한 하네스**입니다. `CLAUDE.md`가 "무엇을 지켜야 하는가"(지침)라면, 하네스는 "그 지침을 어떤 절차로 수행하는가"(스킬)와 "누가 수행하는가"(에이전트)를 담습니다.
 
 `global_guideline/CLAUDE.md`의 **기본 분석 규칙**은 `/project-analysis`로, **검증 과정**은 `/code-review`로 수행합니다. 두 스킬이 그 절차의 구현체입니다.
 
@@ -8,25 +8,24 @@
 
 ## 1. 설치
 
-`global_guideline/` 하위를 사용자 홈의 `~/.claude/`로 복사합니다.
+`global_guideline/`을 공통 원본으로 관리하며 아래 도구로 두 제품에 배포합니다. 기본 실행은 비교만 수행합니다.
 
 ```bash
-mkdir -p ~/.claude
-cp global_guideline/CLAUDE.md ~/.claude/CLAUDE.md      # 전역 지침
-cp -R global_guideline/agents ~/.claude/agents          # 에이전트 12개
-cp -R global_guideline/skills ~/.claude/skills          # 스킬 9개
-chmod +x ~/.claude/skills/cpp-project-init/scripts/ask_submodule.sh
-chmod +x ~/.claude/skills/create-cpp-project/scripts/verify_project.sh
+python3 global_guideline/scripts/sync_harness.py
+python3 global_guideline/scripts/sync_harness.py --apply
 ```
 
-| 항목 | 배치 경로 | 비고 |
-|------|-----------|------|
-| 전역 지침 | `~/.claude/CLAUDE.md` | 모든 세션에 자동 로딩 |
-| 에이전트 | `~/.claude/agents/<name>.md` | 파일명 = frontmatter `name` |
-| 스킬 | `~/.claude/skills/<name>/SKILL.md` | 디렉터리명 = frontmatter `name`, `/<name>` 으로 호출 |
+기존 로컬 변경은 내용 해시로 감지하고 쓰기 전에 충돌로 보고합니다. 검토된 덮어쓰기가 사용자 요청에 포함될 때만 `--accept-existing`을 추가합니다. 덮어쓰기 전 `.codex/backups/harness-sync-<timestamp>/`에 백업합니다. 설정·인증·이력·플러그인과 설치본에만 있는 파일은 보존합니다.
 
-- 새 에이전트·스킬은 **새 세션에서 로딩**됩니다. 복사 후 세션을 다시 시작해야 인식됩니다.
-- 특정 프로젝트에만 적용하려면 `~/.claude/` 대신 `{{PROJECT_ROOT}}/.claude/` 하위에 같은 구조로 둡니다. 이때 `.claude/`는 `.gitignore` 대상입니다.
+| 구성 | Codex | Claude Code |
+|---|---|---|
+| 전역 지침 | `~/.codex/AGENTS.md` | `~/.claude/CLAUDE.md` |
+| 에이전트 13개 | `~/.codex/agents/<name>.toml` | `~/.claude/agents/<name>.md` |
+| 스킬 9개 | `~/.codex/skills/<name>/SKILL.md`, `$<name>` | `~/.claude/skills/<name>/SKILL.md`, `/<name>` |
+| 공통 카탈로그 | `~/.codex/HARNESS.md` | `~/.claude/HARNESS.md` |
+| 배포 기준 해시 | `~/.codex/harness-manifest.json` | `~/.claude/harness-manifest.json` |
+
+하네스 파일을 수정한 뒤 새 세션에서 전역 지침·스킬·역할 인식을 확인합니다. Codex fallback `CLAUDE.md`는 같은 디렉터리의 `AGENTS.md`와 자동 병합되지 않습니다. 프로젝트에서 공통 정본을 명시하고 양쪽 진입 지침이 이를 따르게 합니다.
 
 ---
 
@@ -35,14 +34,14 @@ chmod +x ~/.claude/skills/create-cpp-project/scripts/verify_project.sh
 | 스킬 | 호출 | 목적 | 코드 수정 |
 |------|------|------|-----------|
 | `code-review` | `/code-review` | 추가·수정한 코드를 리뷰하고 반영/반박까지 완료 | 함 (main session이 판정 후) |
-| `project-analysis` | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → 개선 task list 작성 | **안 함** (`docs/`만 작성) |
+| `project-analysis` | `/project-analysis` | 컨셉 확정 → 리팩토링·데드 코드 점검 → 개선 task list 작성 | **안 함** (지정된 문서 경로만 작성) |
 | `cpp-project-init` | `/cpp-project-init` | clone된 빈 저장소에 C++ **최소 골격**(`src/` 단일 실행 파일) 생성 | 신규 파일 생성 |
 | `create-cpp-project` | `/create-cpp-project` | 실측 규약 기반 C++ 프로젝트 생성. 아키타입(app/modular-app/library) 선택 + 모듈 분리 + `…Lib` 테스트 분리 + `test.sh`/docker/CI 선택 | 신규 파일 생성 |
 | `create-sample-project` | `/create-sample-project` | 라이브러리 사용법 안내용 샘플을 `Samples/<이름>/`에 **하나** 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 | 신규 파일 생성 (`Samples/CMakeLists.txt`는 등록 블록 추가만) |
 | `guideline-apply` | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 + 플레이스홀더 치환·검증 | 신규 파일 생성 (기존 파일 덮어쓰기 금지) |
-| `doc-sync` | `/doc-sync` | 변경 범위 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 | **안 함** (`docs/`만 갱신) |
+| `doc-sync` | `/doc-sync` | 변경 범위 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 | **안 함** (지정된 문서 경로만 갱신) |
 | `msa-contract-check` | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트)의 하위호환 파괴 검사 + consumer 영향 실측 | **안 함** |
-| `harness-sync` | `/harness-sync` | 레포 `global_guideline/` ↔ 설치본 `~/.claude/` 비교·동기화 + 문서 정합성 검사 | 안 함 (하네스 파일 복사만) |
+| `harness-sync` | `/harness-sync` / `$harness-sync` | 공통 원본 → Codex·Claude 생성·비교·백업·배포·정합성 검사 | 하네스 파일 갱신 |
 
 ### 2.1 `/code-review`
 
@@ -68,13 +67,13 @@ sequenceDiagram
 
 - **범위 판별**: 작업 브랜치 ≠ 기본 브랜치 → PR 단위(`merge-base..HEAD` + 미커밋 변경). 기본 브랜치에서 작업 → 커밋 단위(미커밋 변경, 없으면 `HEAD` 커밋).
 - 조건부 추가 에이전트: 표준/외부 API가 쟁점이면 `code-researcher`, 신규 클래스·빈 구현이 있으면 `dead-code-hunter`, 인증·입력 처리·시크릿·외부 호출 변경이면 `security-reviewer`.
-- 빌드 게이트(Phase 4)는 언어로 분기합니다: C++ → `cpp-build-verifier`, Go → `go-build-verifier`, Python → `python-check-verifier`. 혼합 프로젝트는 언어별로 각각 실행합니다.
+- 빌드 게이트(Phase 4)는 언어로 분기합니다: C++ → `cpp-build-verifier`, Go → `go-build-verifier`, Python → `python-check-verifier`, TypeScript/JavaScript → `typescript-check-verifier`. 혼합 프로젝트는 언어별로 각각 실행합니다.
 - 리뷰 후 **지침서(`code-review-author`) 적용 → 재실행 더블체크**가 전역 지침의 검증 절차입니다.
 
 ### 2.2 `/project-analysis`
 
 1. **컨셉 파악** — README·docs·CMake·진입점·커밋 흐름을 읽고 3~6줄로 요약해 **사용자 확인을 먼저 받습니다**(컨셉 오인 시 이후 판정 전부 무효).
-2. **병렬 점검** — `structure-reviewer`, `dead-code-hunter`, `code-review-reviewer`(최근 커밋), 언어별 verifier(`cpp-build-verifier`/`go-build-verifier`/`python-check-verifier`).
+2. **병렬 점검** — `structure-reviewer`, `dead-code-hunter`, `code-review-reviewer`(최근 커밋), 언어별 verifier(`cpp-build-verifier`/`go-build-verifier`/`python-check-verifier`/`typescript-check-verifier`).
 3. **판정** — 실제 시나리오 여부·컨셉 정합성·비용/위험을 확인해 P0(동작하지 않는 기능) ~ P3(정리)로 분류.
 4. **산출** — `docs/project_analysis.md`, `docs/task_list.md`. 컨셉 확장이 필요한 항목은 task가 아니라 **"사용자 논의 필요"** 로 분리.
 
@@ -121,13 +120,13 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 코드 산출물은 `Samples/<이름>/<이름>.cpp`, `Samples/<이름>/CMakeLists.txt`, `Samples/CMakeLists.txt` 등록 블록 3개(+선택 `README.md`)뿐입니다. 다만 **샘플 추가는 CMake 등록으로 끝나지 않습니다** — 대상 프로젝트의 샘플 등록 절차(예: CppToolkit `docs/module_usage_guide.md` §5.3 절차 6 → `docs/sample_test_cases.md` TC 추가)를 Phase 2에서 확인해 Phase 7에서 이행합니다. **라이브러리 본체와 기존 샘플은 수정하지 않으며**, 본체 결함을 발견하면 고치지 않고 보고해 사용자 판단을 받습니다.
 
-규약은 `skills/create-sample-project/references/sample-conventions.md`에 실측(`파일:줄`)으로 있습니다 — CppToolkit `Samples/` 8개(13줄 고정 CMake 골격, 모듈 옵션 AND `BUILD_SAMPLES` 조건부 등록, 샘플 내 `find_package` 0건, 폴더명 ≠ 링크 타겟명)와 yirang-fs-queue 변형(kebab-case 이름, 다중 파일, 직접 `find_package`)의 차이를 표로 대조합니다. 대상 프로젝트에 기존 샘플이 있으면 **그 패턴이 1순위**이고 참조 문서는 그 다음입니다. `examples/`를 쓰는 프로젝트(`~/yirang-onnx`)는 그 이름을 유지합니다.
+규약은 `skills/create-sample-project/references/sample-conventions.md`에 실측(`파일:줄`)으로 있습니다 — CppToolkit `Samples/` 9개(13줄 고정 CMake 골격, 모듈 옵션 AND `BUILD_SAMPLES` 조건부 등록, 샘플 내 `find_package` 0건, 폴더명 ≠ 링크 타겟명)와 yirang-fs-queue 변형(kebab-case 이름, 다중 파일, 직접 `find_package`)의 차이를 표로 대조합니다. 대상 프로젝트에 기존 샘플이 있으면 **그 패턴이 1순위**이고 참조 문서는 그 다음입니다. `examples/`를 쓰는 프로젝트(`~/yirang-onnx`)는 그 이름을 유지합니다.
 
 리뷰 단계에서는 **샘플이라는 성격을 `/code-review`에 명시**합니다 — 샘플 간 의도적 중복은 지적 대상이 아니고(각 샘플은 독립 실행 가능해야 함), 판정 기준은 "재사용 가능한가"가 아니라 "사용법이 정확하고 복사해 쓸 수 있는가"입니다. 반면 하드코딩된 접속 정보, 누락된 `std::expected` 분기, 잘못된 종료 API는 정상 지적 대상입니다.
 
 ### 2.6 `/guideline-apply`
 
-대상 프로젝트의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`)해 해당 guideline 3종을 배치하고(`CLAUDE.md` 루트, 규약 2종 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. `.gitignore`에 `docs/`·`CLAUDE.md`를 추가(전역 지침 규칙)하며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
+루트·하위 서비스의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`/`package.json`)해 해당 guideline 3종을 배치하고(`CLAUDE.md` 루트, 규약 2종 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. 문서 Git 정책은 프로젝트 지침과 기존 추적 상태를 따르며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
 
 ### 2.7 `/doc-sync`
 
@@ -139,7 +138,7 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 
 ### 2.9 `/harness-sync`
 
-레포 `global_guideline/` ↔ 설치본 `~/.claude/` 차이를 3분류(레포에만 / 내용 다름 / 홈에만)로 제시하고, 기본 방향 **레포 → 홈**으로 복사합니다. 홈에만 있거나 홈이 더 최신인 파일은 사용자 확인 후 처리합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
+공통 원본에서 Codex·Claude 파일을 생성하여 비교·백업·배포합니다. 이전 배포 해시와 실제 내용을 비교하고 로컬 변경은 검토된 범위에서만 반영합니다. 설치본에만 있는 파일은 유지합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
 
 ---
 
@@ -153,16 +152,17 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 | `structure-reviewer` | 중복·모듈 경계·책임 분리 + **추상화 과잉**(구현체 하나뿐인 인터페이스 등) | **없음** |
 | `cpp-build-verifier` | 빌드 실행·에러 분류(표준 버전 부족/툴체인 미지원/링크/vcpkg/플랫폼)·ctest | **없음** |
 | `dead-code-hunter` | 데드 코드·빈 구현·미정의 심볼·미등록 소스·죽은 분기·미사용 의존성 | **없음** |
-| `iso-doc-writer` | SRS/SAD/STP/RTM/SPR·task list 작성. 문서 주장을 코드에서 검증 | `docs/`만 |
+| `iso-doc-writer` | SRS/SAD/STP/RTM/SPR·task list 작성. 문서 주장을 코드에서 검증 | 지정된 문서 경로만 |
 | `go-build-verifier` | Go 게이트(gofmt → vet → golangci-lint(설정 시) → build → test -race) 실행·에러 분류. 모듈 상태 변경 명령(`go mod tidy` 등)은 필요성만 보고 | **없음** |
 | `python-check-verifier` | Python 게이트(ruff check → format --check → mypy(설정 시) → pytest) 실행·에러 분류. 러너(uv/poetry/.venv) 자동 감지 | **없음** |
+| `typescript-check-verifier` | package.json·lockfile·CI의 실제 typecheck/lint/build/test·E2E 확인, Next/Nest 분기 | **없음** |
 | `doc-traceability-auditor` | RTM 정·역방향 링크, 유령/누락 컴포넌트, 문서 신선도 감사. `iso-doc-writer`(작성자)와 분리된 독립 감사자 | **없음** |
 | `security-reviewer` | 시크릿·인젝션·인가 누락·민감정보 로깅·timeout·TLS. 규약 보안 절 근거 + 도달 경로 실측, 이론상 취약점 미보고 | **없음** |
 | `test-gap-analyzer` | 변경 코드 ↔ 테스트 부재 지점 실측, STP/RTM 테스트 칸 대조, TC 후보 제안. 트리비얼 테스트 요구 금지 | **없음** |
 
 설계 원칙:
 
-- **리뷰 에이전트는 Edit/Write 도구를 갖지 않습니다.** 구조적으로 코드를 고칠 수 없으므로, 수정 판정 권한은 main session에만 있습니다.
+- **리뷰 에이전트는 역할 정책상 소스·문서를 수정하지 않습니다.** Claude의 Edit/Write 제외도 Bash 등 다른 도구의 파일 수정을 물리적으로 차단하지 않습니다. 실제 권한과 역할 정책을 구별하고, 수정 판정은 main session이 수행합니다.
 - 모든 지적에는 근거(`file:line` 또는 문서 §절)와 확신도가 따릅니다. 근거 없는 항목은 "확인 필요"로 분리합니다.
 - 공통 금지: 임의 커밋·PR·푸시, 근거 없는 단정, 실제 발생하지 않는 시나리오에 대한 코드 추가.
 
@@ -170,23 +170,17 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 
 ## 4. 언어별 적용 범위
 
-하네스는 C++(CMake + vcpkg + CppToolkit) 중심으로 설계되었습니다. 다른 언어에서는 아래 범위로 사용합니다.
+C++·Go·Python·TypeScript 혼합 프로젝트를 지원합니다. 프로젝트 규약과 실제 manifest/runner를 먼저 확인합니다.
 
-| 에이전트/스킬 | C++ | Go | Python | 비고 |
-|---------------|-----|----|--------|------|
-| `/code-review` | ✅ | ✅ | ✅ | 규약 판단은 프로젝트 `docs/CODING_CONVENTION.md` 기준. 빌드 게이트(Phase 4)는 언어별 verifier로 분기 |
-| `/project-analysis` | ✅ | ✅ | ✅ | 언어 무관 (구조·중복·데드 코드·문서 정합성) |
-| `/doc-sync`, `/guideline-apply`, `/harness-sync` | ✅ | ✅ | ✅ | 언어 무관 |
-| `/msa-contract-check` | ✅ | ✅ | ✅ | 계약 파일(proto/OpenAPI/이벤트 스키마) 기준 — 언어 무관 |
-| `/cpp-project-init`, `/create-cpp-project`, `/create-sample-project` | ✅ | ❌ | ❌ | C++ 전용 (`/create-sample-project`는 CMake 타겟·`Samples/` 규약 전제) |
-| `code-review-reviewer` | ✅ | ✅ | ✅ | 수명/동시성/Asio/메시지 디스패치 체크리스트는 C++ 전용 항목 |
-| `structure-reviewer`, `dead-code-hunter`, `code-researcher`, `code-review-author`, `iso-doc-writer`, `doc-traceability-auditor`, `test-gap-analyzer` | ✅ | ✅ | ✅ | 언어 무관 |
-| `security-reviewer` | ✅ | ✅ | ✅ | 언어별 탐지 패턴 내장 (Go/Python/C++) |
-| `cpp-build-verifier` | ✅ | ❌ | ❌ | C++ 전용 |
-| `go-build-verifier` | ❌ | ✅ | ❌ | Go 전용 |
-| `python-check-verifier` | ❌ | ❌ | ✅ | Python 전용 |
+| 구성 | 지원 범위 |
+|---|---|
+| code-review / project-analysis / doc-sync / guideline-apply / harness-sync | 네 언어와 혼합 서비스; 언어별 실제 게이트 선택 |
+| msa-contract-check | 언어 독립 계약, TS 소비처·다중 구현·JSON 의미 비교 |
+| cpp-project-init / create-cpp-project / create-sample-project | C++ 전용 |
+| cpp-build-verifier / go-build-verifier / python-check-verifier / typescript-check-verifier | 각 언어별 검증 |
+| 조사·구조·보안·테스트·문서 역할 | 변경 언어와 실제 도달 경로에 맞게 선택 |
 
-다른 언어(예: TypeScript)의 검증 에이전트가 필요해지면 `go-build-verifier`/`python-check-verifier`를 원본으로 삼아 명령·에러 분류만 교체합니다.
+TypeScript 규약은 `typescript_guideline/`에서 공통 규칙을 제공하고 Next.js/NestJS별 참고자료를 분리합니다. 영속 상태·프로세스 변경에만 복구·lease/PID·경로안전 점검을 적용합니다. 검증 결과는 등록/실행/PASS/FAIL/SKIP/미실행과 지원·미지원·미검증 플랫폼을 구분합니다.
 
 ---
 
@@ -199,7 +193,7 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 | 필요한 능력 | 에이전트 | 사유 |
 |-------------|----------|------|
 | 사용자에게 되묻기(`AskUserQuestion`) | ❌ | 서브에이전트는 대화 턴이 없어 응답을 받을 수 없습니다 |
-| 다른 스킬 호출(`/code-review` 등) | ❌ | 하네스 에이전트 12개 중 `tools:`에 `Skill`·`Agent`를 가진 것은 **0개**입니다 |
+| 다른 스킬 호출(`/code-review` 등) | ❌ | 하네스 에이전트 13개 중 `tools:`에 `Skill`·`Agent`를 가진 것은 **0개**입니다 |
 | 여러 에이전트 오케스트레이션 | ❌ | 위와 같은 이유 |
 | 단계별 사용자 승인 | ❌ | 위와 같은 이유 |
 | 단일 관심사의 조사·검증·리뷰를 격리된 컨텍스트에서 수행 | ✅ | 에이전트의 본래 용도 |
@@ -272,5 +266,28 @@ user-invocable: true
 **미검증 (2026-08-30 추가분)**
 
 - `/create-sample-project`는 파일 규약(디렉터리명 = frontmatter `name`)만 확인했고 **실제 실행은 미검증**입니다.
-- `references/sample-conventions.md`의 규약은 `~/CppToolkit/Samples/`(8개)·`~/yirang-fs-queue/Samples/`(3개) 원문에서 **실측**했습니다(2026-08-30). 반면 이 규약대로 생성한 샘플이 실제로 빌드되는지는 확인하지 않았습니다 — CppToolkit 전체 의존성 빌드가 수십 분 소요되어 위 "툴킷 포함 빌드" 제약과 동일한 사유입니다.
-- 샘플이 없는 CppToolkit 모듈은 실측 기준 `Redis`·`RabbitMQ` 2개입니다(`Samples/CMakeLists.txt`에 등록 블록 없음).
+- `references/sample-conventions.md`의 규약은 `~/CppToolkit/Samples/`(9개, `800c954` 기준)·`~/yirang-fs-queue/Samples/`(3개) 원문에서 **실측**했습니다(2026-08-30, `RedisSample` 반영 2026-08-31 재확인). 반면 이 규약대로 생성한 샘플이 실제로 빌드되는지는 확인하지 않았습니다 — CppToolkit 전체 의존성 빌드가 수십 분 소요되어 위 "툴킷 포함 빌드" 제약과 동일한 사유입니다.
+- 샘플이 없는 CppToolkit 모듈은 실측 기준 `RabbitMQ` 1개입니다(`Samples/CMakeLists.txt`에 등록 블록 없음). `Redis`는 `800c954`(2026-08-30)에서 `RedisSample` 이 추가·등록되었습니다(`Samples/CMakeLists.txt:28-29`). 이 목록은 후보 제시의 캐시일 뿐이며, 스킬은 매 실행 시 `Samples/CMakeLists.txt` 를 재실측합니다.
+
+## 7. 제품별 변환 규칙
+
+`scripts/sync_harness.py`가 공통 정책을 재현합니다. Claude는 원본 Markdown을 설치하고, Codex는 스킬 호출 `/name`을 `$name`, 실행 경로 `~/.claude/skills/`를 `~/.codex/skills/`로 바꿉니다. 생성 프로젝트의 CLAUDE.md·.claudeignore·템플릿 바이트는 유지합니다. Codex 스킬 frontmatter에서는 Claude 전용 user-invocable만 제거합니다.
+
+역할은 원본 본문을 Codex TOML의 `developer_instructions`에 보존하고 name/description을 동일하게 생성합니다. `model: inherit` 또는 생략은 모델·추론 설정을 생략하여 상속하며, 다른 모델은 명시적 제품 매핑 없이는 배포하지 않습니다. `.toml` 역할을 읽을 때는 frontmatter 대신 `developer_instructions`를 지침으로 사용합니다.
+
+| 원본 표현 | Codex 대응 |
+|---|---|
+| Read / Grep / Glob / Bash | 제공되는 읽기·rg·셸 도구 |
+| Edit / Write | 요청된 범위의 apply_patch 등 수정 도구 |
+| WebSearch / WebFetch | 공식 문서 검색·페이지 조회 도구 |
+| AskUserQuestion | 현재 제공되는 질문 도구; 없으면 대화에서 확인 |
+| Agent / Explore / general-purpose | 역할별 subagent / explorer / default; 실제 동시 실행 한도 준수 |
+| run_in_background | 셸 session_id와 write_stdin 등 실제 실행 도구 |
+
+`code-review-author`는 main session이 읽는 작성자 지침이며, 대규모 변경 분담 시에만 별도 역할로 실행합니다. 두 제품의 모델·권한·MCP·플러그인은 별도로 관리합니다. 수정 금지는 역할 정책으로, 독립 읽기 전용 샌드박스라는 의미가 아닙니다.
+
+## 8. 2026-11-07 개선 검증
+
+공통 원본에서 두 제품의 스킬 9개·역할 13개를 배포했습니다. 배포 비교 162파일 일치, Codex 13역할 TOML 파싱, YAML frontmatter 검사, 셸 6파일 문법·실행권한 검사, 동기화 회귀 테스트 3건을 확인했습니다. macOS 기본 Bash 3.2에서 기존 verify_project.sh의 case 파싱 오류를 의미가 같은 괄호 1개 추가로 교정했습니다.
+
+새 Codex CLI 세션에서 project-analysis/code-review/harness-sync 및 TypeScript 역할 노출을, 새 Claude CLI 세션에서 TypeScript 역할 선택을 확인했습니다. 실제 TS 검증은 JobFit의 lint/typecheck/build·단위 26건, TaskForge JS의 build/lint/format check·단위 9건이 통과했습니다. 실행 환경은 Node 26.7·npm 11.19이며 CI Node 22와 다릅니다. 이번 변경에서 전체 C++/Go/Python 빌드·Docker/E2E·타 플랫폼 실행은 수행하지 않았습니다. 이전 절의 과거 검증 기록은 해당 시점의 기록입니다.

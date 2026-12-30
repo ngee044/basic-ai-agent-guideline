@@ -43,7 +43,7 @@ project_files() {
 # --- 1. 잔존 치환 토큰 --------------------------------------------------------
 # GitHub Actions 식 `${{ ... }}` 는 토큰이 아니므로 제외한다.
 leftover=$(project_files | while read -r f; do
-    case "$f" in *.png|*.jpg|*.ico|*.pdf) continue ;; esac
+    case "$f" in (*.png|*.jpg|*.ico|*.pdf) continue ;; esac
     if grep -oE '\{\{[A-Z_]+\}\}' "$f" 2>/dev/null | grep -q .; then
         matches=$(grep -onE '(\$\{\{|\{\{)[A-Za-z_. ]+\}\}' "$f" 2>/dev/null | grep -v '\$\{\{' || true)
         [ -n "$matches" ] && echo "$f: $matches"

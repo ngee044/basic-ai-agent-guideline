@@ -1,124 +1,46 @@
 ---
 name: harness-sync
-description: basic-ai-agent-guideline 레포의 global_guideline/과 설치본 ~/.claude/ 사이의 하네스(CLAUDE.md, agents/, skills/) 차이를 비교해 동기화하고, HARNESS.md·README.md의 목록·개수 표기가 실제 파일과 일치하는지 정합성을 검사한다. 하네스를 수정·추가했거나 설치본이 오래되었을 때 호출한다.
+description: 공통 하네스 원본에서 Codex와 Claude의 전역 지침·역할·스킬을 생성하고 비교·백업·배포·검증한다. 하네스 수정 또는 양쪽 설치본 정합성 확인 시 사용한다.
 user-invocable: true
 ---
 
-# 하네스 동기화
+# Codex·Claude 공통 하네스 동기화
 
-레포(`global_guideline/`)가 **버전 관리되는 원본**이고 `~/.claude/`가 설치본입니다. 기본 동기화 방향은 **레포 → 홈**입니다. 반대 방향(홈에서 수정한 것을 레포로 회수)은 사용자 확인 후에만 수행합니다.
+관리 원본은 사용자 지정 저장소, 현재 Workspace의 `global_guideline/`, `~/basic-ai-agent-guideline/global_guideline/` 순으로 찾습니다. 전역 정책·에이전트·스킬은 한 원본에서 관리하고 `scripts/sync_harness.py`로 양쪽 설치본을 생성합니다. 원본이 없으면 위치를 확인하며 설치본을 임의의 새 원본으로 삼지 않습니다.
 
-커밋·푸시는 하지 않습니다(사용자가 직접 수행).
+## 1. 비교와 범위 확인
 
----
-
-## Phase 0 — 위치 확정
+원본의 `CLAUDE.md`, `HARNESS.md`, `agents/`, `skills/`와 기존 미커밋 변경을 확인합니다. 설치본의 목록과 아래 기본 비교 결과를 검토합니다.
 
 ```bash
-# 레포: 현재 디렉터리에 global_guideline/이 있으면 그것, 없으면 홈의 기본 위치
-ls global_guideline/agents global_guideline/skills 2>/dev/null \
-  || ls ~/basic-ai-agent-guideline/global_guideline 2>/dev/null
-ls ~/.claude/agents ~/.claude/skills 2>/dev/null
+python3 ~/basic-ai-agent-guideline/global_guideline/scripts/sync_harness.py
 ```
 
-- 레포를 못 찾으면 사용자에게 경로를 묻습니다.
-- `~/.claude/`에 하네스가 없으면 **최초 설치**로 간주하고 Phase 2로 건너뜁니다.
+기본 실행은 파일을 쓰지 않으며 차이가 있으면 종료 코드 1, 없으면 0입니다. 다른 원본은 `--source /실제/경로/global_guideline`, 격리 검증 대상은 `--home /임시/홈`으로 지정합니다.
 
----
+- Claude는 원본 Markdown을 사용합니다. Codex는 호출·실행 경로·도구 표현을 변환하고 역할을 TOML로 생성합니다. 스킬의 템플릿·참고자료·스크립트 바이트는 보존합니다.
+- 기존 배포 manifest의 SHA-256과 설치 파일을 대조합니다. mtime으로 수정 주체를 추정하지 않습니다. 로컬 변경·관리 이력이 없는 기존 파일은 충돌로 보고합니다.
+- 설치본에만 있는 추가 파일은 유지합니다. 파일 삭제·원본으로 회수는 별도 요청 범위에서 판단합니다. 설정·인증·세션 이력·제품 기본/플러그인 스킬은 대상이 아닙니다.
+- 프로젝트 지침 갱신 시 해당 `AGENTS.md`/`CLAUDE.md`의 공통 정본·규약·완료 게이트를 함께 확인합니다. fallback이 두 파일을 자동 병합한다고 가정하지 않습니다.
 
-## Phase 1 — 차이 산출
+## 2. 백업과 반영
 
 ```bash
-diff -rq "$REPO/global_guideline/agents"  ~/.claude/agents
-diff -rq "$REPO/global_guideline/skills"  ~/.claude/skills
-diff -q  "$REPO/global_guideline/CLAUDE.md" ~/.claude/CLAUDE.md
+python3 ~/basic-ai-agent-guideline/global_guideline/scripts/sync_harness.py --apply
 ```
 
-차이를 3분류로 표로 제시합니다.
+충돌은 전체 쓰기 전에 확인합니다. 검토된 로컬 변경의 덮어쓰기가 현재 사용자 요청에 포함되면 `--accept-existing`을 추가할 수 있습니다. 미검토 변경에는 사용하지 않습니다. 기존 사용자 승인이 유효하면 다시 승인받지 않습니다.
 
-| 분류 | 의미 | 기본 처리 |
-|------|------|-----------|
-| 레포에만 있음 | 새로 추가된 하네스 | 홈으로 복사 |
-| 내용 다름 | 어느 한쪽이 수정됨 | 레포 쪽 최근 커밋(`git log -1 -- <파일>`)과 홈 mtime을 비교해 제시 |
-| 홈에만 있음 | 레포에 없는 파일 | **자동 처리하지 않음** — 사용자에게 질문 (레포로 회수 / 홈에서 삭제 / 유지) |
+변경 파일과 기존 manifest는 대상 홈의 `.codex/backups/harness-sync-<timestamp>/`에 백업됩니다. 백업 경로를 최종 보고합니다. 양쪽 `harness-manifest.json`에는 다음 배포 비교용 내용 해시를 기록합니다. 실행 실패 시 부분 반영 가능성을 확인하고 백업을 기준으로 조치합니다.
 
-내용이 다른 파일 중 **홈 쪽이 더 최신으로 보이는 것**(홈 mtime > 레포 파일의 마지막 커밋 시각)은 덮어쓰기 전에 diff를 보여주고 사용자 확인을 받습니다. 그 외에는 레포 → 홈으로 진행합니다.
+## 3. 검증
 
----
+1. 기본 비교를 다시 실행하여 변경 0을 확인합니다. 역할 TOML 파싱, 이름/description/본문, 스킬 frontmatter, 참고파일·실행 권한·셸 문법을 확인합니다.
+2. `HARNESS.md`·전역 지침·원본 `README.md`의 실제 스킬/역할 개수와 지원 언어를 대조합니다. Codex는 `user-invocable`를 제외하고 Claude 모델명을 임의 변환하지 않습니다.
+3. 원본에서 테스트할 때 Python 3.11 이상으로 `python3 -m unittest discover -s global_guideline/scripts -p 'test_*.py'`를 실행합니다. 설치·재실행·로컬 충돌 보존·백업·부속 파일 보존을 격리 홈에서 검증합니다.
+4. 새 Codex/Claude 세션에서 전역 지침과 스킬·역할 인식을 확인합니다. 현재 환경이 `~/.codex/skills/`를 인식하면 유지합니다. 다른 탐색 경로가 필요한 환경은 실제 목록 확인 후 연결하며 기존 파일을 덮어쓰지 않습니다.
+5. 실제 도구·파일 권한과 모델·플러그인은 제품별 설정입니다. 역할의 수정 금지를 별도의 읽기 전용 샌드박스로 설명하지 않습니다.
 
-## Phase 2 — 복사 실행
+## 보고
 
-```bash
-# 백업 위치: 세션 scratchpad가 있으면 사용, 없으면 mktemp로 생성
-SCRATCHPAD="${SCRATCHPAD:-$(mktemp -d /tmp/harness-sync.XXXXXX)}"
-
-# 덮어쓰기 전 기존 전역 지침을 백업 (복구용). 백업 경로를 최종 보고에 명시한다.
-cp ~/.claude/CLAUDE.md "$SCRATCHPAD/CLAUDE.md.pre-sync" 2>/dev/null
-
-mkdir -p ~/.claude
-cp "$REPO/global_guideline/CLAUDE.md" ~/.claude/CLAUDE.md
-cp -R "$REPO/global_guideline/agents/." ~/.claude/agents/
-cp -R "$REPO/global_guideline/skills/." ~/.claude/skills/
-find ~/.claude/skills -name "*.sh" -exec chmod +x {} \;
-```
-
-- `~/.claude/`의 하네스 외 파일(`settings.json`, `projects/`, `history.jsonl` 등)은 **절대 건드리지 않습니다.**
-- 파일 삭제(레포에서 제거된 하네스를 홈에서도 제거)는 대상 목록을 보여주고 **사용자 확인 후에만** 수행합니다.
-- 완료 후 `diff -rq`를 다시 실행해 차이 0을 확인합니다.
-
----
-
-## Phase 3 — 정합성 검사
-
-동기화 후 레포 문서와 실제 파일이 일치하는지 검사합니다.
-
-```bash
-# 1) 에이전트 파일명 = frontmatter name
-for f in "$REPO"/global_guideline/agents/*.md; do
-  n=$(grep -m1 '^name:' "$f" | awk '{print $2}'); b=$(basename "$f" .md)
-  [ "$n" = "$b" ] || echo "불일치: $f (name=$n)"
-done
-# 2) 스킬 디렉터리명 = frontmatter name
-for d in "$REPO"/global_guideline/skills/*/; do
-  n=$(grep -m1 '^name:' "$d/SKILL.md" | awk '{print $2}'); b=$(basename "$d")
-  [ "$n" = "$b" ] || echo "불일치: $d (name=$n)"
-done
-# 3) 권한 분리 — 각 에이전트의 tools 선언 확인
-grep '^tools:' "$REPO"/global_guideline/agents/*.md
-# 4) 실제 개수
-ls "$REPO"/global_guideline/agents/*.md | wc -l
-ls -d "$REPO"/global_guideline/skills/*/ | wc -l
-```
-
-- 3)에서 Edit/Write를 가진 에이전트가 `code-review-author`(코드 수정 담당)와 `iso-doc-writer`(docs/ 전용) 외에 있으면 **권한 분리 위반**으로 보고합니다.
-- 4)의 개수를 `HARNESS.md`(§1·§3), `README.md`, `global_guideline/CLAUDE.md` 하네스 절의 표기와 대조합니다. 어긋나면 문서 갱신을 제안합니다(자동 수정하지 않고 사용자 확인 후).
-- 에이전트·스킬 본문의 치환되지 않은 `{{...}}` 토큰을 확인합니다(`skills/*/templates/` 제외). 토큰 문법을 **설명하는 서술**(예: guideline-apply의 치환 절차)은 위반이 아니므로, 발견 목록을 문맥과 함께 보고해 판단을 남깁니다.
-
----
-
-## Phase 4 — 보고
-
-```markdown
-## 동기화 결과
-- 방향: 레포 → 홈
-- 복사: N파일 (신규 M, 갱신 K) / 검증: diff -rq 차이 0
-- 사용자 확인 대기: 홈에만 있는 파일 L건 (목록)
-
-## 정합성 검사
-- 파일명 = name: 통과
-- 권한 분리(tools): 통과 (Edit/Write 보유: code-review-author, iso-doc-writer만)
-- 개수 표기: HARNESS.md "에이전트 12개" = 실제 12 ✓
-- 잔존 토큰: 없음 | 발견 목록(문맥 판단 필요)
-
-## 안내
-- 하네스 변경은 **새 세션에서 반영**됩니다.
-```
-
----
-
-## 실행 시 주의
-
-- `~/.claude/` 하위의 하네스 외 파일(설정·이력·세션 데이터) 접근 금지.
-- 홈에만 있는 파일의 자동 삭제·자동 회수 금지 — 항상 사용자 확인.
-- 정합성 검사에서 발견한 문서 불일치를 임의로 고치지 않습니다(갱신 제안까지만).
-- 커밋·푸시 금지.
+원본·배포 대상, 변경 파일/스킬/역할 수, 백업, 충돌 처리, 정적 검사와 새 세션 확인 결과를 구분해 보고합니다. 실행하지 못한 검사는 미검증으로 남깁니다. 커밋·PR·푸시는 사용자 요청 없이 수행하지 않습니다.

@@ -302,7 +302,7 @@ public:
 - 임계 구역은 `std::scoped_lock<std::mutex> lock(mutex_);`로 보호합니다. 잠금 범위는 블록 `{ }`으로 최소화합니다.
 - 대기/통지는 `std::condition_variable`을 사용합니다.
 - ThreadPool은 우선순위(`Top`/`High`/`Normal`/`Low`/`LongTerm`) 기반 Job 스케줄링을 따릅니다. Job 콜백도 §7의 반환 규약(`std::expected<void, std::string>`)을 동일하게 적용합니다(`return {};` 성공 / `return std::unexpected("...")` 실패).
-- 시작/정지는 명시적 `start()` / `stop()`으로 제어합니다. **주의: 종료 API는 모듈마다 다릅니다.** ThreadPool은 **`wait_stop()`가 없고 `stop()` 자체가 블로킹**(워커 조인까지 대기, `stop(true)`는 대기 잡을 버리고 즉시 종료)입니다. 반면 Network/RabbitMQ/Kafka 등은 `wait_stop()`으로 대기 지점을 둡니다. 넘겨짚지 말고 모듈별 사용법(`module_usage_guide.md`)에서 종료 API를 확인합니다.
+- 시작/정지는 명시적 `start()` / `stop()`으로 제어합니다. **주의: 종료 API는 모듈마다 다릅니다.** ThreadPool은 **`wait_stop()`가 없고 `stop()` 자체가 워커 조인까지 블로킹**합니다 — `stop(true)`는 대기 잡을 폐기(`clear`)한 뒤 조인하고, `stop(false)`(기본값)는 대기 잡을 모두 소진(드레인)한 뒤 조인하며, **어느 쪽도 진행 중인 잡을 취소하지 않습니다**(§11.2). 반면 Network/RabbitMQ/Kafka 등은 `wait_stop()`으로 대기 지점을 둡니다. 넘겨짚지 말고 모듈별 사용법(`module_usage_guide.md`)에서 종료 API를 확인합니다.
 
 ### 11.1 상주 잡 (Resident Jobs) — 이름 있는 멤버 함수 + 위임 람다
 
@@ -321,7 +321,7 @@ public:
 
 | 방식 | 대상 | 형태 |
 |------|------|------|
-| (A) `LongTerm` + `while` | consume·watcher 류 — 계속 대기·수신이 의도 | `while (running_)` 루프. 루프 안의 대기는 `sleep_for`가 아니라 `condition_variable::wait_for` + `running_` predicate — `stop()`이 즉시 깨울 수 있어야 합니다 |
+| (A) `LongTerm` + `while` | consume·watcher 류 — 계속 대기·수신이 의도 | `while (running_)` 루프. 루프 안의 대기는 `sleep_for`가 아니라 `condition_variable::wait_for` + `running_` predicate — `stop()`이 즉시 깨울 수 있어야 합니다. **종료 순서는 반드시 `running_` 하강 → `notify_all` → `thread_pool_->stop()`** 입니다. `stop(true)`도 진행 중인 잡을 취소하지 못하므로(§11.2), 플래그를 먼저 내리지 않으면 `stop()`이 루프 종료를 기다리며 영구 블로킹합니다 |
 | (B) 자기 재등록 | 주기 sweep 류 — "한 주기 수행 → 대기 → 반복" | 루프문 없이 한 주기를 수행하고 대기한 뒤 **자신을 다시 push** |
 
 (B) 자기 재등록을 쓸 때의 규칙:
@@ -331,7 +331,9 @@ public:
 - 주기 대기는 `sleep_for`가 아니라 `condition_variable::wait_for` + `running_` predicate를 쓰는 전용 헬퍼(`wait_next_sweep` 등)로 묶습니다 — `stop()`의 `notify_all`이 즉시 깨웁니다.
 - 재등록도 대기가 잡 안에서 일어나므로 **대기 중에 워커가 해방되지 않습니다** — "잡 수만큼 워커" 규칙은 (A)/(B) 모두에 적용됩니다.
 - 재등록 push 실패는 `running_`으로 분기합니다. 종료 중(`stop()`이 JobPool을 잠근 뒤)의 실패는 정상이므로 조용히 넘기고, `running_`이 서 있는데 실패하면 그 잡이 영구 정지된 것이므로 반드시 `Error`로 남깁니다.
-- (B)를 도입하기 전에 **`ThreadPool::stop()`의 join-under-lock 교착**을 확인합니다. 잡 안의 push가 pool 뮤텍스를 기다리는데 `stop()`이 그 뮤텍스를 들고 join하면 서로 기다려 교착합니다 — `stop()`이 워커 목록을 스냅샷한 뒤 락을 놓고 join하는 구현인지 확인하고, 아니면 (B)를 쓰지 않습니다.
+- **자기 재등록 push는 `stop()`과 교착하지 않습니다(확정).** 현행 CppToolkit `ThreadPool::stop()`은 워커 목록을 뮤텍스 아래에서 스냅샷한 뒤 **락을 놓고 join**하고, `push(Job)`은 어떤 풀 뮤텍스도 잡지 않은 채 `JobPool`에 위임하며 `JobPool::push`도 통지 콜백 호출 전에 자기 락을 풉니다. 종료 중 재등록은 교착 대신 "잠김" 실패로 즉시 반환되므로 재등록 루프가 자연 종료됩니다(위의 `running_` 분기 규칙이 이 실패를 처리합니다).
+- 다만 **잡 본문에서 같은 풀의 `start()`/`stop()`/`remove_workers()`를 호출하면 교착합니다.** 이 세 라이프사이클 API는 `lifecycle_mutex_`를 join 동안 계속 보유하므로, 잡 스레드는 그 뮤텍스를 기다리고 `stop()`은 그 잡 스레드를 join하려 기다립니다. 잡 안에서는 풀의 라이프사이클 API를 호출하지 않습니다.
+- 위 두 문장은 현행 API 세대(`std::expected` 반환) 기준입니다. **레거시 세대(`std::tuple<bool, std::optional<std::string>>` 반환)의 `ThreadPool::stop()`은 뮤텍스를 든 채 join하므로 (B)와 실제로 교착합니다** — 툴킷 사본이 구세대이면 (B)를 쓰기 전에 `stop()` 구현을 직접 확인합니다(§7.5).
 
 ```cpp
 // 잡 본문 — protected 멤버 함수. 루프문 없이 한 주기 → 대기 → 자신을 다시 push
@@ -365,6 +367,40 @@ auto {{MODULE_NAME}}::push_cache_sweep_job(void) -> void
 	}
 }
 ```
+
+### 11.2 ThreadPool API 확정 사실 (CppToolkit)
+
+아래는 CppToolkit `ThreadPool/`에서 **실측으로 확정**한 동작입니다. 넘겨짚지 말고 이 표를 기준으로 사용하며, 프로젝트별 타겟명·반환 타입 매핑은 각 모듈의 `<모듈>/CMakeLists.txt` 첫 줄 `set(LIBRARY_NAME …)`을 직접 확인합니다.
+
+**종료 (`stop`)**
+
+| 호출 | 대기 중인 잡 | 진행 중인 잡 | 반환 시점 |
+|------|-------------|-------------|-----------|
+| `stop(true)` | `clear()`로 폐기 | **취소되지 않음** | 모든 워커 `join()` 완료 후 |
+| `stop(false)`(기본값) | 워커가 전부 소진(드레인) | **취소되지 않음** | 모든 워커 `join()` 완료 후 |
+
+- 두 인자 모두 먼저 JobPool을 잠가 신규 push를 막습니다. 코드상 유일한 차이는 `clear()` 호출 여부입니다. `stop(false)`는 큐 잔량에 비례해 무한정 블로킹될 수 있습니다.
+- `stop()` 완료 시 잠금이 해제되므로 **정지된 풀에도 `push`는 성공**합니다(잡은 실행되지 않고 쌓입니다). 종료 후 push를 막으려면 `lock(true)`를 명시적으로 호출합니다.
+- `start()` 재호출은 `"already started"`, 미기동 상태의 `stop()`은 `"not started"`, 제거 대상 없는 `remove_workers()`는 실패로 반환됩니다. 소멸자가 `stop(true)`를 호출하므로, 명시적으로 `stop()`한 뒤 파괴하면 소멸자 쪽 실패는 조용히 무시됩니다. `stop()` 후 `start()` 재기동은 가능합니다.
+
+**push / 콜백 / 예외**
+
+- `push(std::shared_ptr<Job>)` → `std::expected<void, std::string>`. 실패 조건은 ① 풀의 JobPool이 null, ② `job`이 null, ③ JobPool이 잠김(=`stop()` 진행 중 또는 `lock(true)`), ④ 우선순위가 `Low`이고 `Low` 큐가 가득 찬 백프레셔(`Low`에만 적용)입니다. **기동 여부는 검사하지 않으므로** `start()` 이전 push도 유실 없이 처리됩니다.
+- `push(std::shared_ptr<ThreadWorker>)` → `void`이므로 검사 대상이 아닙니다(§7의 "expected를 버리지 않는다"에 걸리지 않음). null 워커는 경고 로그 후 무시되고, 이미 기동된 풀이면 그 자리에서 워커가 시작됩니다.
+- Job 콜백은 4종(`void` / `bool` / `const int&` / `const std::vector<uint8_t>&`)이며 생성자마다 하나만 설정됩니다. 넷 다 없으면 가상 `working()`이 불리는데 **기본 구현은 실패를 반환**하므로, 콜백 없이 만든 `Job`은 파생 클래스에서 `working()`을 재정의해야 합니다.
+- 잡 본문의 예외는 `Job::callback_safe_caller`와 `ThreadWorker::do_run`이 이중으로 포착해 `std::unexpected`/로그로 변환합니다. **잡의 예외로 워커 스레드가 죽는 경로는 코드상 없습니다.** 이는 안전망일 뿐이며, 신규 코드는 §7.3대로 예외를 던지지 않고 반환값으로 표현합니다.
+- 워커는 생성자에 넘긴 **우선순위 벡터의 나열 순서**대로 큐를 훑어 첫 비어있지 않은 큐에서 꺼냅니다(우선순위 간 = 벡터 순서, 우선순위 내 = FIFO). `LongTerm`은 스케줄러에서 특별 취급되지 않습니다 — §11.1의 "잡 수만큼 전용 `LongTerm` 워커" 규칙이 유일한 보호 장치입니다.
+
+**놓치기 쉬운 API**
+
+| API | 동작 | 주의 |
+|-----|------|------|
+| `pause(bool)` | 전 워커가 새 잡을 집지 않고 대기하며 잡은 큐에 쌓입니다 | 진행 중인 잡은 멈추지 않습니다 |
+| `lock(bool)` / `lock()` | 뮤텍스가 아니라 **push 게이트 플래그**입니다. `true`면 이후 모든 push가 실패합니다 | 이미 큐에 있는 잡·진행 중인 잡에는 영향이 없습니다. `stop()`이 내부적으로 사용합니다 |
+| `remove_workers(priority)` | 해당 우선순위 큐를 비우고, 각 워커에서 그 우선순위를 제거하며, 우선순위가 비게 된 워커만 join 후 제거하고 제거 수를 반환합니다 | 제거 대상이 없으면 실패로 반환되지만 **큐 clear와 우선순위 축소는 이미 수행된 뒤**입니다(부분 부작용) |
+| `uncompleted_jobs(folder)` | 메모리 큐가 아니라 **백업 폴더**를 스캔해 잡 파일의 원시 바이트를 읽고 원본 파일을 삭제합니다 | `Job` 복원은 호출자 책임입니다. `LongTerm`은 확장자 매핑이 없어 백업 대상이 아닙니다 |
+
+**워커를 만들었으면 그 우선순위로 push되는 잡이 있는지 확인합니다.** 우선순위별 워커 수를 설정으로 노출해 놓고 실제로는 한 우선순위에만 잡을 push하면, 나머지 워커는 영구 유휴 스레드가 됩니다(실사례: `yirang-taskforge/Main/TaskForgeWorker.cpp` — High/Normal/Low 워커 4개 생성, `Job` push는 `LongTerm` 1건뿐).
 
 ---
 
@@ -648,8 +684,8 @@ namespace {{NAMESPACE}}
 - [ ] `shared_ptr` 역참조 전 null 검사, 순환 참조는 `weak_ptr`로 차단.
 - [ ] 비동기/네트워크 경로에 예외 없음(예외 가능 지점은 `try/catch`로 감싸 반환값 변환).
 - [ ] 헤더 `#pragma once`, flat include(경로 접두어 없음), include 수동 정렬, 헤더에서 `using namespace` 없음(§9: `.cpp`는 상단 디렉티브 + 본문 비수식, 헤더는 `Utilities::` 수식).
-- [ ] 리소스 객체는 설정 → `start` → 사용 → `stop` → `reset` 순서(모듈별 종료 API 확인: ThreadPool은 `wait_stop` 없이 `stop()` 블로킹).
-- [ ] 상주 잡은 §11.1 준수: 본문이 protected 멤버 함수, `[this]` 한 줄 위임 람다, **Job 제목 = 잡 함수명**, 잡 수만큼 `LongTerm` 전용 워커(워커 이름에 잡 함수명 금지). 자기 재등록이면 대기 → push 순서와 `ThreadPool::stop()` join-under-lock 교착 확인.
+- [ ] 리소스 객체는 설정 → `start` → 사용 → `stop` → `reset` 순서(모듈별 종료 API 확인: ThreadPool은 `wait_stop` 없이 `stop()`이 워커 조인까지 블로킹 — `stop(true)`=대기 잡 폐기, `stop(false)`=대기 잡 드레인, 어느 쪽도 진행 중 잡을 취소하지 않음. §11.2).
+- [ ] 상주 잡은 §11.1 준수: 본문이 protected 멤버 함수, `[this]` 한 줄 위임 람다, **Job 제목 = 잡 함수명**, 잡 수만큼 `LongTerm` 전용 워커(워커 이름에 잡 함수명 금지). (A) `while` 루프면 `stop()`보다 `running_`을 먼저 내렸는지, (B) 자기 재등록이면 대기 → push 순서인지 확인. 잡 본문에서 같은 풀의 `start()`/`stop()`/`remove_workers()`를 호출하지 않았는지도 함께 확인(§11.2 — 이 경우만 교착).
 - [ ] 로깅은 `Logger` 싱글턴 + `std::format`, 적절한 `LogTypes` 레벨 사용.
 - [ ] 명령/메시지 라우팅은 핸들러 맵(§17)인가? `if / else if` 체인이 아닌지, 등록이 생성자에 모여 있는지 확인.
 - [ ] 미등록 명령·빈 명령/페이로드를 조용히 무시하지 않고 로그 + `std::unexpected`로 반환하는가? 오래 걸리는 핸들러는 ThreadPool로 위임했는가.

@@ -4,7 +4,7 @@
 
 **적용 순서**: 대상 프로젝트에 이미 `Samples/` 가 있으면 **그 프로젝트의 패턴이 1순위**입니다. 이 문서는 샘플이 없거나 판단이 갈릴 때의 기준입니다.
 
-추출 시점: 2026-08-30 · 대상: `~/CppToolkit`(`Samples/` 8개), `~/yirang-fs-queue`(`Samples/` 3개)
+추출 시점: 2026-08-30 · 대상: `~/CppToolkit`(`Samples/` 9개, HEAD `800c954`), `~/yirang-fs-queue`(`Samples/` 3개)
 
 ---
 
@@ -26,6 +26,7 @@ CppToolkit/
     ├── NetworkClientSample/
     ├── DatabaseSample/
     ├── KafkaSample/
+    ├── RedisSample/
     ├── AWSServiceSample/
     ├── FolderWatcherSample/    # Utilities 모듈의 기능별 샘플
     └── FolderCompressionSample/
@@ -35,15 +36,15 @@ CppToolkit/
 
 | ID | 규약 | 근거 |
 |----|------|------|
-| S-1 | 샘플 1개 = 디렉터리 1개 = 실행 파일 1개 | `Samples/` 8개 디렉터리 전부 |
-| S-2 | 소스 파일명 = **디렉터리명 + `.cpp`** | 8개 중 7개. `KafkaSample/main.cpp` 만 예외 → 지배 패턴을 따름 |
-| S-3 | 샘플은 **단일 소스 파일** (헤더 분리 없음) | 8개 전부. 110~431줄 |
+| S-1 | 샘플 1개 = 디렉터리 1개 = 실행 파일 1개 | `Samples/` 9개 디렉터리 전부 |
+| S-2 | 소스 파일명 = **디렉터리명 + `.cpp`** | 9개 중 8개. `KafkaSample/main.cpp` 만 예외 → 지배 패턴을 따름 |
+| S-3 | 샘플은 **단일 소스 파일** (헤더 분리 없음) | 9개 전부. 110~431줄 |
 | S-4 | 샘플 하위 `CMakeLists.txt` 는 **13줄 고정 골격** | `Samples/ThreadSample/CMakeLists.txt:1-13` (아래 §1.3) |
 | S-5 | `Samples/CMakeLists.txt` 는 **`add_subdirectory` 만** 하고 타겟을 만들지 않음 | `Samples/CMakeLists.txt:1-35` |
 | S-6 | 등록은 **모듈 옵션 AND `BUILD_SAMPLES`** 조건부 | `Samples/CMakeLists.txt:18` `if(BUILD_THREAD_LIB AND BUILD_SAMPLES)` |
 | S-7 | 모듈 옵션이 없는 상시 모듈(`Utilities`)은 `BUILD_SAMPLES` 만 검사 | `Samples/CMakeLists.txt:9,13` |
 | S-8 | 샘플 안에서 **`find_package` 를 호출하지 않음** — 툴킷 타겟이 의존성을 전파 | `grep -rn find_package Samples/` → **0건** |
-| S-9 | 링크는 `target_link_libraries(${PROGRAM_NAME} PUBLIC <라이브러리 타겟명>)` 1줄 | 8개 전부 |
+| S-9 | 링크는 `target_link_libraries(${PROGRAM_NAME} PUBLIC <라이브러리 타겟명>)` 1줄 | 9개 전부 |
 | S-10 | **폴더명 ≠ 링크 타겟명**. `ThreadPool/` → 타겟 `Thread` | `ThreadPool/CMakeLists.txt` `set(LIBRARY_NAME Thread)`, `Samples/ThreadSample/CMakeLists.txt:13` |
 | S-11 | 샘플 실행 파일 출력은 `build/bin/` | `CMakeLists.txt:12` `set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")` |
 | S-12 | 루트 등록은 `option(BUILD_SAMPLES "Build samples" ON)` + 조건부 `add_subdirectory(Samples)` | `CMakeLists.txt:22`, `CMakeLists.txt:43-45` |
@@ -92,14 +93,16 @@ endif()
 
 | 단계 | 내용 | 근거 |
 |------|------|------|
-| 1 | 프로젝트 헤더(`""`) → std(`<>`) → 서드파티(`"boost/..."`) 순 include | `ThreadSample.cpp:6-19` |
-| 2 | `using namespace Utilities;` / `using namespace Thread;` | `:21-22` |
-| 3 | 설정값은 파일 스코프 변수 + `_` 접미사 | `:26-29` `max_count_`, `write_interval_` |
-| 4 | `auto main(int32_t argc, char* argv[]) -> int32_t` (후행 반환 타입) | `:31` |
-| 5 | `ArgumentParser` 로 CLI 인자 파싱 → 동작을 바꿔볼 수 있게 함 | `:33-34`, `:89-110` |
-| 6 | `Logger::handle()` 설정 → `start()` … `stop()` → `Logger::destroy()` | `:36-41`, `:84-85` |
-| 7 | **모든 `std::expected` 반환을 분기 처리**하고 실패를 `Logger` 로 남김 | `:49-56`, `:59-63`, `:66-79` |
-| 8 | 자원은 `std::unique_ptr` / `std::make_shared` 로 명시 소유 | `:45-47` |
+| 1 | include 블록은 파일 상단에 모은다(프로젝트 헤더 `""` + std `<>` + 서드파티 `"boost/..."`) | `ThreadSample.cpp:5-22` |
+| 2 | `using namespace Utilities;` / `using namespace Thread;` | `:24-25` |
+| 3 | 설정값은 파일 스코프 변수 + `_` 접미사 | `:29-32` `max_count_`, `write_interval_` |
+| 4 | `auto main(int32_t argc, char* argv[]) -> int32_t` (후행 반환 타입) | `:34` |
+| 5 | `ArgumentParser` 로 CLI 인자 파싱 → 동작을 바꿔볼 수 있게 함 | `:36-37`, 정의 `:92-110` |
+| 6 | `Logger::handle()` 설정 → `start()` … `stop()` → `Logger::destroy()` | `:39-44`, `:86-87` |
+| 7 | **모든 `std::expected` 반환을 분기 처리**하고 실패를 `Logger` 로 남김 | `:51-58`, `:60-64`, `:66-75`, `:77-81` |
+| 8 | 자원은 `std::unique_ptr` / `std::make_shared` 로 명시 소유 | `:48-50` |
+
+> 1행 주의: 실제 배열은 `<iostream>`(:5) → 프로젝트(:7-12) → std(:14-15) → boost(:17-18) → std(:20-22)로 그룹이 섞여 있습니다. **정렬 순서 규약의 근거는 이 파일이 아니라 `agents/code-review-reviewer.md`**(짝 헤더 → 프로젝트 → 표준 → 서드파티)입니다.
 
 핵심: **샘플은 오류 처리를 생략하지 않습니다.** 사용자가 복사해 갈 코드이므로 `std::expected` 분기를 전부 보여주는 것이 샘플의 목적입니다(`ThreadSample.cpp` 110줄 중 오류 분기가 약 1/3).
 

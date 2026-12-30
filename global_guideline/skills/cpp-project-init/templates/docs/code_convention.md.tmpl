@@ -73,6 +73,17 @@
 - **잠금 보유 중 사용자 콜백을 호출하지 않는다**(재진입 데드락)
 - 대기/통지는 `std::condition_variable` + predicate
 
+### 7.1 상주 잡 (CppToolkit `ThreadPool` 사용 시)
+
+스레드를 붙잡고 도는 잡(주기 sweep, 소비 루프, watcher)은 다음을 지킨다.
+
+- 잡 본문은 **소유 클래스의 protected 멤버 함수**(snake_case). `start()` 가 `[this]` 한 줄 위임 람다로 감싸 push 한다. 본문을 push 인자 자리의 익명 람다에 인라인하지 않는다.
+- **Job 제목 = 잡 함수명.** 로그 `completed work <제목>` 이 코드 지점을 1:1 로 가리키게 한다.
+- 우선순위는 `LongTerm`, **상주 잡 수만큼 `LongTerm` 전용 워커**를 pool `start()` 이전에 push 한다(워커 이름에는 잡 함수명을 붙이지 않는다 — 번호만).
+- 루프 안의 대기는 `sleep_for` 가 아니라 `condition_variable::wait_for` + 중단 플래그 predicate 로 한다.
+- **종료 순서**: 중단 플래그를 먼저 내리고 그 다음에 `ThreadPool::stop()` 을 호출한다. `stop()` 은 인자와 무관하게 워커 `join()` 까지 블로킹하며 **진행 중인 잡을 취소하지 않는다**(`stop(true)` 는 대기 큐만 폐기). 순서를 뒤집으면 영구 블로킹한다. `ThreadPool` 에는 `wait_stop()` 이 없다.
+- 잡 본문에서 **같은 풀의 `start()`/`stop()`/`remove_workers()` 를 호출하지 않는다**(교착). 자기 재등록 `push(Job)` 은 안전하며, 종료 중 실패는 정상이므로 플래그로 분기한다.
+
 ## 8. 문자열 / 로깅
 
 - 문자열 조립은 **`std::format`** (`+` 연결, `sprintf` 금지)

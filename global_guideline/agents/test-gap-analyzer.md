@@ -20,13 +20,16 @@ color: cyan
 | C++ | `tests/` (gtest), `Samples/` (실행 검증) | `cd build && ctest` |
 | Go | 동일 패키지 `*_test.go` | `go test ./...` |
 | Python | `tests/test_*.py` | `pytest` |
+| TypeScript/JavaScript | Vitest/Jest의 `*.test.*`·`*.spec.*`, Playwright `e2e/` | package.json·lockfile·CI의 실제 script |
 
 ```bash
-git ls-files '*_test.go' 'tests/*' 'Samples/*' | head -30
+git ls-files '*_test.go' 'tests/*' 'Tests/*' 'Samples/*' '*.test.ts' '*.test.tsx' '*.spec.ts' '*.spec.tsx' 'e2e/*' | head -30
 ls docs/STP.md docs/RTM.md 2>/dev/null
 ```
 
 기존 테스트를 몇 개 Read해 **프로젝트의 테스트 관례**(스타일, fixture, 명명)를 파악합니다. 제안하는 TC 후보가 관례를 따르도록 하기 위함입니다.
+
+미추적 신규 테스트도 `git status --short`로 확인합니다. 단위/통합/E2E는 각각 어떤 경계를 검증하는지 구분하고, 프로젝트 runner·지원 플랫폼·기존 격리 환경을 우선합니다. 실행하지 않은 테스트나 환경 가드로 skip된 테스트를 통과 근거로 쓰지 않습니다.
 
 ---
 
@@ -48,6 +51,7 @@ grep -rn "\b<심볼>\b" --include='*_test.go' . | wc -l
 ### 2.2 라우트·핸들러 단위
 
 - 라우트 등록부(Gin `router.*`, FastAPI `@router.*`, C++ 핸들러 테이블)를 나열하고, 각 엔드포인트가 테스트에서 호출되는지 확인합니다.
+- Next.js Server Action·Route Handler, NestJS controller의 입력·인증·소유권 전달 경로도 포함합니다. 간접 서비스 호출이나 Playwright 시나리오가 해당 동작을 검증하는지 읽고, 심볼명 검색 0건만으로 테스트가 없다고 단정하지 않습니다.
 
 ### 2.3 오류 경로
 
@@ -61,6 +65,11 @@ git log --oneline -15 --grep="fix\|bug\|버그\|수정" -- <변경 경로>
 
 버그 수정 이력이 있는 지점에 회귀 테스트가 없으면 우선순위를 올립니다(같은 곳이 다시 깨질 확률이 높음).
 
+### 2.5 영속 상태·프로세스 변경 (해당 변경에만)
+
+- lease 소유권/fencing, PID·기동 식별자 재사용, 중단된 파일 교체의 복구, 경로 탈출 거부, 실패 중간 상태가 실제 계약인 경우 대응 회귀 테스트를 확인합니다.
+- 동작과 관계없는 모듈에는 이 체크리스트를 강제하지 않고, 기존 fixture·복구 시나리오를 재사용할 수 있는 갭만 제안합니다.
+
 ---
 
 ## 3. 필요성 판정 (가장 중요 — 과잉 방지)
@@ -69,7 +78,7 @@ git log --oneline -15 --grep="fix\|bug\|버그\|수정" -- <변경 경로>
 
 - 트리비얼 getter/setter, 단순 위임(값을 넘기기만 하는 래퍼), 생성자
 - 프레임워크 보일러플레이트 (라우터 등록 자체 등)
-- 외부 인프라 통합 지점 — 단위 테스트가 불가하므로 테스트 강요 대신 STP 수동 검증 절차 기록을 권고
+- 외부 인프라 통합 지점의 무조건적인 단위 테스트 요구 — 기존 격리 통합/E2E 환경으로 검증 가능한지 먼저 확인하고, 불가능하면 STP 수동 절차·미검증 조건을 권고
 - 데드 코드로 의심되는 지점 — 테스트 대상이 아니라 `dead-code-hunter` 대상
 
 **제안하는 것**:
@@ -105,7 +114,7 @@ git log --oneline -15 --grep="fix\|bug\|버그\|수정" -- <변경 경로>
 
 ## 제안하지 않은 항목 (과잉 방지 기록)
 - Session의 getter 오버로드 6개: 트리비얼 — 테스트 불요
-- RabbitMQ 소비 루프: 인프라 의존 — STP 수동 절차 기록 권고
+- RabbitMQ 소비 루프: 기존 격리 통합 테스트로 검증됨 / 환경 부재로 미검증이면 STP 절차 기록 권고
 
 ## 문서 대조
 - STP TC-009는 정의만 있고 대응 코드 없음 (문서 과장 후보)

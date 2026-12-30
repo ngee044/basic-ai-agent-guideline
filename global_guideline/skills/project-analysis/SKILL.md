@@ -1,12 +1,14 @@
 ---
 name: project-analysis
-description: 프로젝트를 상세 분석해 컨셉을 확정하고, 리팩토링 필요 지점·데드 코드·미구현 클래스·과한 구현을 점검한 뒤, 컨셉을 벗어나지 않는 개선 task list를 docs/에 작성한다. 보수적으로 접근하며 이 스킬은 분석·문서화만 하고 코드는 수정하지 않는다. C++/CMake/vcpkg 프로젝트 기준이며 Go 컴포넌트를 포함한 혼합 프로젝트도 다룬다.
+description: C++·Go·Python·TypeScript 프로젝트의 컨셉과 실제 구조·검증 상태를 분석하고 근거 있는 개선 작업 목록을 작성한다. 분석·문서화 요청에 사용하며 코드는 수정하지 않는다.
 user-invocable: true
 ---
 
 # 프로젝트 상세 분석
 
 이 스킬은 **분석과 문서화만** 수행합니다. **코드를 수정하지 않습니다.** 산출물은 `docs/` 하위 분석 보고서와 task list이며, 실제 개선 작업은 사용자 승인 후 별도 세션에서 진행합니다.
+
+사용자가 문서 저장 위치를 지정했으면 그 경로를 우선합니다. 이하 `docs/`는 기본 위치이며, 기존 문서 체계와 프로젝트의 문서 Git 추적 정책을 보존합니다.
 
 사용자가 이 스킬을 호출한 것은 서브에이전트 병렬 실행에 대한 동의로 간주합니다.
 
@@ -45,6 +47,8 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
 | 규약 | `docs/CODING_CONVENTION.md`(표준명) → `docs/CODE_CONVENTIONS.md` → `docs/code_convention.md` 순 탐색, `.clang-format`, 언어 표준 |
 | 문서 상태 | docs/ 문서별 버전·최종 수정일 vs 최근 커밋 날짜 |
 
+혼합 프로젝트는 루트와 하위 서비스의 `go.mod`·`pyproject.toml`·`package.json`·lockfile·CI 및 `docs/conventions/` 규약을 함께 읽습니다. `node_modules`·빌드 산출물·가상환경·서브모듈은 탐색에서 제외하고, `workspaces` 등 실제 서비스 경계를 기준으로 조사 범위를 정합니다. Next.js/NestJS처럼 프레임워크가 다르면 해당 프로젝트의 버전 문서·지침과 기존 runner를 우선합니다.
+
 **컨셉 요약을 3~6줄로 작성하고, 사용자에게 먼저 확인받습니다.** 컨셉 인식이 어긋난 상태로 task list를 만들면 전량 폐기가 됩니다. 사용자가 정정하면 그것을 기준으로 진행합니다.
 
 규모가 큰 프로젝트(파일 200개 이상 등)는 이 시점에 `Explore` 또는 `general-purpose` 에이전트로 모듈별 구조 파악을 분담할 수 있습니다.
@@ -60,9 +64,11 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
 | `structure-reviewer` | 중복, 모듈 경계, 책임 분리, 추상화 과잉 | 전체 또는 모듈 단위 |
 | `dead-code-hunter` | 데드 코드, 미구현/빈 구현, 미등록 소스, 죽은 분기, 미사용 옵션·의존성 | 전체 |
 | `code-review-reviewer` | 최근 변경(최근 N커밋)의 결함·컨벤션 위반·과한 구현 | 최근 커밋 범위 명시 |
-| `cpp-build-verifier` / `go-build-verifier` / `python-check-verifier` | 현재 상태에서 빌드·검사 게이트가 통과하는지, 경고 현황 (언어에 맞는 것 선택) | 프로젝트 루트 |
+| `cpp-build-verifier` / `go-build-verifier` / `python-check-verifier` / `typescript-check-verifier` | 프로젝트 runner와 완료 조건에 따라 실제 게이트·경고·미실행 범위 확인 | 프로젝트 루트 또는 해당 서비스 |
 
 선택: 표준/외부 API 사용이 의심스러운 지점이 있으면 `code-researcher`로 사실 확인.
+
+검증 결과에는 명령·cwd·플랫폼·원 명령 종료 코드·등록/실행/통과/실패/SKIP·미실행 사유를 구분합니다. 기존 격리 통합/E2E 환경은 요청 범위와 프로젝트 조건에 따라 사용하고, 필수 게이트의 0개 실행·SKIP을 완료로 표기하지 않습니다. 빌드를 실행하지 않은 정적 조사라면 통과를 추정하지 않습니다.
 
 모듈이 많으면 `structure-reviewer`를 모듈별로 나눠 동시에 여러 개 호출합니다(각 호출에 담당 모듈을 명시).
 
@@ -91,7 +97,7 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
 
 ## Phase 4 — 문서 산출
 
-`iso-doc-writer`를 호출해 아래를 작성/갱신합니다(문서는 모두 `docs/` 하위).
+`iso-doc-writer`를 호출해 아래를 작성/갱신합니다(기본 `docs/`, 사용자 지정 경로가 있으면 그 경로).
 
 1. **`docs/project_analysis.md`** — 분석 보고서
    - 문서 헤더 표(문서 ID `<PRJ>-ANL-001`, 버전, 작성일, 대상 커밋)
@@ -148,7 +154,7 @@ ls docker/ docker-compose.yml 2>/dev/null               # 런타임 구성
 
 ## 실행 시 주의
 
-- **코드 수정 금지.** 이 스킬에서 Edit/Write는 `docs/` 문서에만 사용합니다.
+- **코드 수정 금지.** 이 스킬에서 Edit/Write는 분석 문서의 확정된 저장 위치에만 사용합니다.
 - 커밋·PR 생성 금지.
 - 지적 개수를 늘리지 않습니다. 근거 없는 항목은 "확인 필요"로 남기는 것이 정직한 결과입니다.
 - 컨셉 확장 제안을 task로 위장해 넣지 않습니다.

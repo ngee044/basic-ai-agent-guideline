@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: 현재 세션에서 추가·수정한 코드를 리뷰하고 대응한다. 작업 브랜치가 기본 브랜치와 다르면 PR 단위(merge-base..HEAD + 미커밋 변경), 기본 브랜치에서 작업 중이면 커밋 단위로 범위를 잡는다. code-review-reviewer(결함·컨벤션)와 structure-reviewer(중복·구조)를 병렬로 돌리고, 필요 시 code-researcher(사실 확인)·dead-code-hunter(데드 코드)를 추가한 뒤, main session이 code-review-author 지침에 따라 반영/반박을 판정하고 빌드로 검증한다. C++/CMake/vcpkg 프로젝트 기준이며 Go 컴포넌트도 다룬다.
+description: 변경 범위를 판별해 병렬 리뷰하고 findings를 반영·반박한 뒤 실제 게이트로 검증한다. C++·Go·Python·TypeScript 및 혼합 프로젝트의 코드 변경 리뷰에 사용한다.
 user-invocable: true
 ---
 
@@ -31,7 +31,9 @@ ls docs/ CLAUDE.md AGENTS.md .clang-format vcpkg.json 2>/dev/null
    - 현재 브랜치 == 기본 브랜치 → **커밋 단위**: 미커밋 변경이 있으면 그것, 없으면 `HEAD` 커밋
    - PR이 이미 열려 있으면 `gh pr view --json number,title,body,url,baseRefName` 로 의도를 확인합니다.
 2. **규약 확인**: 코드 규약 문서는 프로젝트마다 이름이 다르므로 우선순위대로 탐색합니다 — `docs/CODING_CONVENTION.md`(하네스 표준: `/guideline-apply`·`/create-cpp-project` 생성명) → `docs/CODE_CONVENTIONS.md`(yirang-fs-queue) → `docs/code_convention.md`(CppToolkit). 추가로 `docs/module_usage_guide.md`, `CLAUDE.md`/`AGENTS.md`, `.clang-format`, `CMAKE_CXX_STANDARD`.
+   - 혼합 프로젝트는 `docs/conventions/`의 언어별 규약과 변경 서비스의 지침도 읽습니다. `package.json`·lockfile·CI에서 TS/JS 서비스의 작업 디렉터리와 실제 검사 명령을 확인합니다. 설치된 버전의 프레임워크 문서와 자동 생성된 프로젝트 지침을 보존합니다.
    - 규약 문서가 없으면 사용자에게 **코드 규약 문서 작성**을 제안하고, 이번 리뷰는 주변 코드의 실제 관례를 기준으로 진행합니다.
+   - **프로젝트 규약 문서가 있어도 절 단위로 누락될 수 있습니다.** CppToolkit `ThreadPool`을 쓰는 프로젝트인데(`grep -l "ThreadPool.h"` 히트) 규약 문서에 §11.1(상주 잡)이 없으면, 하네스 표준 `cpp_guideline/CODING_CONVENTION.md` §11·§11.1·§11.2와 부록 B를 기준으로 삼고 **"프로젝트 규약 미전파"를 보고서에 명시**합니다. 이 경우 발견 항목은 "규약 위반"이 아니라 **"하네스 표준 대비 미준수 + 규약 전파 필요"** 로 판정합니다.
 3. **변경 규모 확인**: 파일 수·라인 수가 매우 크면(예: 30파일 초과) 리뷰를 모듈 단위로 쪼갤지 사용자에게 확인합니다.
 4. 변경이 전혀 없으면 그 사실을 보고하고 종료합니다(빈 리뷰 보고서를 만들지 않습니다).
 
@@ -88,7 +90,7 @@ main session이 직접 수행합니다.
 
 ## Phase 4 — 검증
 
-1. **포맷**: 언어 포매터를 변경 파일에 적용합니다 — C++는 `.clang-format`이 있으면 `clang-format -i <파일>`, Go는 `gofmt -w <파일>`, Python은 `ruff format <파일>`(설정이 있는 경우).
+1. **포맷**: main session이 프로젝트에 설정된 포매터를 변경 파일에 적용합니다 — C++는 `.clang-format`이 있으면 `clang-format -i <파일>`, Go는 `gofmt -w <파일>`, Python은 `ruff format <파일>`(설정 시), TS/JS는 프로젝트 포맷 명령이 있을 때만 사용합니다. 검증 에이전트는 자동 수정 옵션을 사용하지 않습니다.
 2. **빌드·검사**: 변경된 언어에 맞는 검증 에이전트를 호출하거나 main session이 직접 실행합니다. 혼합 프로젝트는 변경된 언어별로 각각 실행합니다.
 
    | 언어 | 에이전트 | 게이트 |
@@ -96,10 +98,13 @@ main session이 직접 수행합니다.
    | C++ | `cpp-build-verifier` | `./build.sh` → `ctest --output-on-failure` |
    | Go | `go-build-verifier` | `gofmt` → `go vet` → `golangci-lint`(설정 시) → `go build ./...` → `go test -race ./...` |
    | Python | `python-check-verifier` | `ruff check` → `ruff format --check` → `mypy`(설정 시) → `pytest` |
+   | TypeScript / JavaScript | `typescript-check-verifier` | package.json·lockfile·CI 기준 typecheck/lint/build/test; 기존 통합/E2E 게이트는 프로젝트 실행 조건 적용 |
 
+   - 표는 기본 예시입니다. `test.sh` 등 프로젝트가 정한 runner·순서·완료 조건을 먼저 확인합니다. 루트와 하위 서비스 manifest를 함께 살피되 의존성·빌드 산출물·서브모듈의 독립 프로젝트를 서비스로 오인하지 않습니다.
    - **게이트 실패는 리뷰 미완료입니다.** 에러를 해결하거나, 해결 불가 시 로그와 함께 보고합니다.
    - 전체 빌드가 과도하면 변경 타겟(패키지)만 빌드하고 그 사실을 명시합니다.
-3. **회귀 확인**: 변경 모듈에 대응하는 `Samples/`·gtest가 있으면 실행. 외부 인프라(Redis/RabbitMQ/PostgreSQL)가 필요하면 실행하지 않고 명시.
+3. **회귀 확인**: 변경 모듈에 대응하는 기존 단위·통합·E2E·Samples를 확인합니다. 프로젝트의 격리 테스트 환경과 사용자 요청의 실행 범위 안에서 실행하며, 준비되지 않은 환경은 미실행 사유로 남깁니다. AI mock·테스트 DB·권한·자원 정리 등 프로젝트 조건을 유지합니다.
+4. **증거 보존**: 명령·cwd·환경/플랫폼·원 명령 종료 코드·실행한 테스트 수·실패·SKIP·미실행을 구분합니다. `tail` 등 출력 축약으로 실패 종료 코드가 가려지지 않게 하고, 예정된 테스트가 0개 실행되거나 필수 통합 테스트가 SKIP이면 완료로 판정하지 않습니다. 미지원 플랫폼과 미검증 플랫폼도 구별합니다.
 
 ---
 
@@ -149,7 +154,7 @@ PR 단위 (origin/main..HEAD, merge-base `abc1234`) — 8파일 +212/-45
 
 ## 실행 시 주의
 
-- 서브에이전트는 코드를 수정하지 않습니다(리뷰 에이전트에는 Edit/Write 도구가 없습니다).
+- 리뷰 역할은 코드를 수정하지 않고 findings만 반환합니다. 수정 금지는 역할 정책이며 실제 권한 격리와는 다릅니다.
 - 리뷰어의 지적을 그대로 옮겨 적는 보고서를 만들지 않습니다. **판정 결과**를 보고합니다.
 - 프로젝트 컨셉 확장이 필요한 지적은 코드를 고치지 말고 사용자에게 논의를 요청합니다.
-- 모델·도구 조정이 필요하면 설치된 `agents/*.md`(전역 `~/.claude/agents/` 또는 프로젝트 로컬 `.claude/agents/`)의 frontmatter(`model`, `tools`)를 수정합니다.
+- 모델·도구 조정이 필요하면 제품이 지원하는 역할 설정과 상위 세션 권한을 확인합니다. 역할 문서의 수정 금지 정책만으로 별도 샌드박스가 생기지는 않습니다. 제품별 변환과 배포는 `/harness-sync` 절차를 따릅니다.
