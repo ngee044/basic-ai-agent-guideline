@@ -95,8 +95,6 @@ def render(source):
                 continue
             permission = (
                 "요청된 코드·문서만 수정합니다." if path.stem == "code-review-author" else
-                "요청된 문서만 지정된 산출 경로에 작성합니다. 소스 코드는 수정하지 않습니다."
-                if path.stem == "iso-doc-writer" else
                 "조사·검사 결과만 반환합니다. 소스·문서·설정·의존성 정의를 수정하지 않습니다. "
                 "셸·MCP를 통한 수정도 금지합니다. 빌드 산출물·캐시·요청된 검사 로그 생성은 허용합니다."
             )

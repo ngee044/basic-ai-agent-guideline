@@ -139,7 +139,7 @@ cat docs/module_usage_guide.md 2>/dev/null | head -80
 | `Samples/CMakeLists.txt` (수정) | 등록 블록 **추가만**. 기존 행 재정렬·수정 금지 |
 | `Samples/<이름>/README.md` (선택) | 실행 방법이 자명하지 않을 때만(인프라·설정 파일 필요 등) |
 
-`docs/` 문서는 이 Phase 에서 만들지 않습니다 — Phase 7 에서 `iso-doc-writer` 가 담당합니다.
+`docs/` 문서는 이 Phase 에서 만들지 않습니다 — Phase 7 에서 갱신합니다.
 
 소스 작성 규칙 — `references/sample-conventions.md` §1.5 관용구를 따릅니다.
 
@@ -192,7 +192,7 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 
 ---
 
-## Phase 7 — 문서 갱신 (`iso-doc-writer`)
+## Phase 7 — 문서 갱신 (main session)
 
 **Phase 2 에서 확인한 샘플 등록 절차의 남은 단계를 여기서 이행합니다.** CMake 등록만으로 끝나는 프로젝트는 드뭅니다.
 
@@ -203,12 +203,11 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 | `docs/module_usage_guide.md` | 샘플을 만들며 **문서에 없던 API 함정**을 발견했을 때만. 사용법 자체가 바뀐 게 아니면 손대지 않습니다 |
 | 모듈 `README.md` | 샘플 목록을 나열하고 있으면 |
 
-`iso-doc-writer` 프롬프트에 반드시 포함합니다.
+작성 규칙:
 
-- 갱신 대상 문서와 **손댈 절**(그 목록 밖의 문서를 만들지 말 것)
-- 샘플의 실제 동작 요약과 근거 `file:line`
-- Phase 5 에서 **실측한 실행 결과**(exit code, 로그 원문)와 **미검증 항목**(인프라 미가동 등)
-- "없는 동작을 지어내지 말 것. 모든 TC 는 샘플 소스에서 확인 가능해야 함"
+- 위 표에서 해당하는 문서의 관련 절만 고치고, 그 밖의 문서를 만들지 않습니다.
+- Phase 5 에서 **실측한 실행 결과**(exit code, 로그 원문)와 **미검증 항목**(인프라 미가동 등)을 구분해 적습니다.
+- 없는 동작을 지어내지 않습니다. 모든 TC 는 샘플 소스에서 확인 가능해야 합니다.
 
 갱신 대상이 하나도 없으면 "문서 갱신 불필요"로 명시하고 넘어갑니다(불필요한 문서 생성 금지).
 
@@ -255,7 +254,7 @@ ls build/bin/<이름>   # 출력 경로는 Phase 2 에서 확정한 값
 ## 리뷰 (/code-review)
 - 지적 N건 → 반영 N건 / 반박 N건(사유)
 
-## 문서 갱신 (iso-doc-writer)
+## 문서 갱신
 - docs/sample_test_cases.md — §8 RedisSample 신설(TC-8.1~8.5), 외부 서비스 환경 구성에 Redis 추가
 - (없으면 "갱신 불필요"와 사유)
 

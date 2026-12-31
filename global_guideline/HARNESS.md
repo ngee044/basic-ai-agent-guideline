@@ -20,7 +20,7 @@ python3 global_guideline/scripts/sync_harness.py --apply
 | 구성 | Codex | Claude Code |
 |---|---|---|
 | 전역 지침 | `~/.codex/AGENTS.md` | `~/.claude/CLAUDE.md` |
-| 에이전트 13개 | `~/.codex/agents/<name>.toml` | `~/.claude/agents/<name>.md` |
+| 에이전트 11개 | `~/.codex/agents/<name>.toml` | `~/.claude/agents/<name>.md` |
 | 스킬 9개 | `~/.codex/skills/<name>/SKILL.md`, `$<name>` | `~/.claude/skills/<name>/SKILL.md`, `/<name>` |
 | 공통 카탈로그 | `~/.codex/HARNESS.md` | `~/.claude/HARNESS.md` |
 | 배포 기준 해시 | `~/.codex/harness-manifest.json` | `~/.claude/harness-manifest.json` |
@@ -39,7 +39,7 @@ python3 global_guideline/scripts/sync_harness.py --apply
 | `create-cpp-project` | `/create-cpp-project` | 실측 규약 기반 C++ 프로젝트 생성. 아키타입(app/modular-app/library) 선택 + 모듈 분리 + `…Lib` 테스트 분리 + `test.sh`/docker/CI 선택 | 신규 파일 생성 |
 | `create-sample-project` | `/create-sample-project` | 라이브러리 사용법 안내용 샘플을 `Samples/<이름>/`에 **하나** 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 | 신규 파일 생성 (`Samples/CMakeLists.txt`는 등록 블록 추가만) |
 | `guideline-apply` | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 + 플레이스홀더 치환·검증 | 신규 파일 생성 (기존 파일 덮어쓰기 금지) |
-| `doc-sync` | `/doc-sync` | 변경 범위 → 갱신 필요 문서 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 | **안 함** (지정된 문서 경로만 갱신) |
+| `sdd-apply` | `/sdd-apply` | 대상 프로젝트에 OpenGoal 기반 SDD 개발 절차 적용·점검 | **안 함** (`docs/` 신규 문서, 진입 지침·`.gitignore` 추가만) |
 | `msa-contract-check` | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트)의 하위호환 파괴 검사 + consumer 영향 실측 | **안 함** |
 | `harness-sync` | `/harness-sync` / `$harness-sync` | 공통 원본 → Codex·Claude 생성·비교·백업·배포·정합성 검사 | 하네스 파일 갱신 |
 
@@ -66,6 +66,7 @@ sequenceDiagram
 ```
 
 - **범위 판별**: 작업 브랜치 ≠ 기본 브랜치 → PR 단위(`merge-base..HEAD` + 미커밋 변경). 기본 브랜치에서 작업 → 커밋 단위(미커밋 변경, 없으면 `HEAD` 커밋).
+- **목표 문서 확인**: SDD를 적용한 프로젝트이면 이번 변경의 `GOAL.md`·`DESIGN.md`를 의도와 범위의 기준으로 읽습니다.
 - 조건부 추가 에이전트: 표준/외부 API가 쟁점이면 `code-researcher`, 신규 클래스·빈 구현이 있으면 `dead-code-hunter`, 인증·입력 처리·시크릿·외부 호출 변경이면 `security-reviewer`.
 - 빌드 게이트(Phase 4)는 언어로 분기합니다: C++ → `cpp-build-verifier`, Go → `go-build-verifier`, Python → `python-check-verifier`, TypeScript/JavaScript → `typescript-check-verifier`. 혼합 프로젝트는 언어별로 각각 실행합니다.
 - 리뷰 후 **지침서(`code-review-author`) 적용 → 재실행 더블체크**가 전역 지침의 검증 절차입니다.
@@ -85,7 +86,7 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 - 규칙: 루트에는 `build.sh`만 두고, 나머지 실행 스크립트는 `scripts/` 하위.
 - `.gitignore`에 `docs/`, `CLAUDE.md`, `.claude/`, `.codex/` 포함 → 문서·지침은 로컬 전용.
-- ISO 문서(SRS/SAD/STP/RTM/SPR)는 **생성 시점에 만들지 않습니다.** 요구사항 없는 빈 문서는 과한 산출물이므로, 요구사항 확정 후 `iso-doc-writer`로 작성합니다.
+- 위 생성물 외에 내용이 빈 문서를 미리 만들지 않습니다.
 
 ### 2.4 `/create-cpp-project`
 
@@ -116,7 +117,7 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 라이브러리의 **사용법 안내 산출물**을 만듭니다. 대상 라이브러리를 지정받지 않으면 "샘플이 없는 CMake 라이브러리 타겟"을 실측해 후보로 제시하고 질문합니다. **한 번에 하나만** 작업하며, 여러 개를 고르면 첫 대상만 완료하고 나머지는 대기 목록으로 보고합니다.
 
-절차: 대상 확정(질문) → 규약 실측 → `code-researcher`로 API 사실 확정 → 생성 → `cpp-build-verifier`로 빌드·실행 검증 → `/code-review` → `iso-doc-writer`로 문서 갱신 → **사용자 최종 결정(유지/수정/폐기)**.
+절차: 대상 확정(질문) → 규약 실측 → `code-researcher`로 API 사실 확정 → 생성 → `cpp-build-verifier`로 빌드·실행 검증 → `/code-review` → 문서 갱신 → **사용자 최종 결정(유지/수정/폐기)**.
 
 코드 산출물은 `Samples/<이름>/<이름>.cpp`, `Samples/<이름>/CMakeLists.txt`, `Samples/CMakeLists.txt` 등록 블록 3개(+선택 `README.md`)뿐입니다. 다만 **샘플 추가는 CMake 등록으로 끝나지 않습니다** — 대상 프로젝트의 샘플 등록 절차(예: CppToolkit `docs/module_usage_guide.md` §5.3 절차 6 → `docs/sample_test_cases.md` TC 추가)를 Phase 2에서 확인해 Phase 7에서 이행합니다. **라이브러리 본체와 기존 샘플은 수정하지 않으며**, 본체 결함을 발견하면 고치지 않고 보고해 사용자 판단을 받습니다.
 
@@ -126,19 +127,26 @@ CppToolkit submodule 포함 여부를 물은 뒤(기본값 포함), CMake + vcpk
 
 ### 2.6 `/guideline-apply`
 
-루트·하위 서비스의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`/`package.json`)해 해당 guideline 3종을 배치하고(`CLAUDE.md` 루트, 규약 2종 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. 문서 Git 정책은 프로젝트 지침과 기존 추적 상태를 따르며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
+루트·하위 서비스의 언어를 판별(`go.mod`/`pyproject.toml`/`CMakeLists.txt`/`package.json`)해 해당 guideline 2종을 배치하고(`CLAUDE.md` 루트, `CODING_CONVENTION.md`는 `docs/`), 자동 확보 값 + 인터뷰 1회로 플레이스홀더를 치환합니다. 잔존 토큰은 임의로 채우지 않고 보고합니다. 문서 Git 정책은 프로젝트 지침과 기존 추적 상태를 따르며, MSA 시스템이면 `msa_guideline/`도 함께 배치합니다. **기존 파일은 덮어쓰지 않습니다.**
 
-### 2.7 `/doc-sync`
+### 2.7 `/msa-contract-check`
 
-변경 diff를 유형별로 판정(인터페이스 → SAD·RTM, 결함 수정 → SPR 등)해 갱신 대상 문서를 정한 뒤 `iso-doc-writer`로 갱신하고, **`doc-traceability-auditor`로 독립 감사**해 더블체크합니다(작성자·감사자 분리). 감사 → 재수정 루프는 1회로 제한합니다. 갱신 대상이 없으면 없다고 보고하고 종료합니다 — 불필요한 문서를 만들지 않습니다.
+provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oasdiff`(OpenAPI)로 하위호환 파괴를 검사하고, 도구 부재·암묵 계약은 판정표 기반 수동 대조로 폴백합니다. 파괴적 변경마다 consumer 사용처를 grep으로 실측합니다. consumer 경로가 없으면 "영향 미검증"으로 보고합니다(통과 표기 금지). `msa_guideline/MSA_ARCHITECTURE.md` §12 계약 규칙의 실행 수단입니다.
 
-### 2.8 `/msa-contract-check`
-
-provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oasdiff`(OpenAPI)로 하위호환 파괴를 검사하고, 도구 부재·암묵 계약은 판정표 기반 수동 대조로 폴백합니다. 파괴적 변경마다 consumer 사용처를 grep으로 실측합니다. consumer 경로가 없으면 "영향 미검증"으로 보고합니다(통과 표기 금지). `msa_guideline/ISO_MSA_CONVENTION.md` 계약 검사 절의 실행 수단입니다.
-
-### 2.9 `/harness-sync`
+### 2.8 `/harness-sync`
 
 공통 원본에서 Codex·Claude 파일을 생성하여 비교·백업·배포합니다. 이전 배포 해시와 실제 내용을 비교하고 로컬 변경은 검토된 범위에서만 반영합니다. 설치본에만 있는 파일은 유지합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
+
+### 2.9 `/sdd-apply`
+
+코드를 쓰기 전에 목표와 설계를 문서로 확정하고, 끝난 목표의 기록을 다음 목표의 입력으로 쓰는 개발 방식을 프로젝트마다 적용합니다. 목표 문서의 생성·이동은 외부 도구 [OpenGoal](https://github.com/opellen/opengoal)(`/opgl:*`)이 맡고, 이 스킬은 그 명령이 따를 프로젝트 규칙을 배치합니다. OpenGoal이 없으면 설치 명령만 안내하고 중단합니다.
+
+- **산출물**: `docs/CONTEXT.md`(무엇을 언제 읽는지), `docs/sdd-workflow.md`(작업 순서·검토·검증·보관·지식 규칙), `CLAUDE.md`·`AGENTS.md`의 안내 절, 필요한 `.gitignore` 줄. 기존 파일은 덮어쓰지 않습니다. 문서 폴더가 `docs/`가 아닌 프로젝트는 지원하지 않습니다.
+- **문서 Git 정책에 따라 두 방식으로 나뉩니다.** `docs/`를 추적하면 **공유**(보관 기록을 PR에 포함하고 코드에서 `goal <id>, DESIGN D2`로 인용, 진행 중인 문서만 제외), 제외하면 **로컬**(인용 금지, 필요한 이유는 주석과 PR에 직접 기록)입니다. 추적 상태는 바꾸지 않습니다.
+- **기존 하네스와의 순서**: `/opgl:verify`(작업한 세션, 문서와 코드 대조) → 새 세션의 `/code-review`(코드 결함·규약) → `/opgl:goal archive`.
+- **목록 구분**: `docs/task_list.md`는 `/project-analysis`·`/code-review`의 개선 목록, `docs/BACKLOG.md`는 목표 진행 중 발견한 범위 밖 항목입니다. 프로젝트가 개선 목록을 두지 않거나 지난 기록으로만 남겼으면 `/code-review`의 보류 항목도 `docs/BACKLOG.md`에 적습니다.
+- **진입 안내**: `/cpp-project-init`·`/create-cpp-project`·`/guideline-apply`의 보고가 다음 단계로 이 스킬을 안내합니다.
+- OpenGoal은 설계 직후 `/opgl:go`를, 작업 완료 직후 보관을 권합니다. 그 전에 필요한 사용자 확정과 검증 순서는 `CONTEXT.md`의 원칙으로 둡니다.
 
 ---
 
@@ -152,13 +160,11 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 | `structure-reviewer` | 중복·모듈 경계·책임 분리 + **추상화 과잉**(구현체 하나뿐인 인터페이스 등) | **없음** |
 | `cpp-build-verifier` | 빌드 실행·에러 분류(표준 버전 부족/툴체인 미지원/링크/vcpkg/플랫폼)·ctest | **없음** |
 | `dead-code-hunter` | 데드 코드·빈 구현·미정의 심볼·미등록 소스·죽은 분기·미사용 의존성 | **없음** |
-| `iso-doc-writer` | SRS/SAD/STP/RTM/SPR·task list 작성. 문서 주장을 코드에서 검증 | 지정된 문서 경로만 |
 | `go-build-verifier` | Go 게이트(gofmt → vet → golangci-lint(설정 시) → build → test -race) 실행·에러 분류. 모듈 상태 변경 명령(`go mod tidy` 등)은 필요성만 보고 | **없음** |
 | `python-check-verifier` | Python 게이트(ruff check → format --check → mypy(설정 시) → pytest) 실행·에러 분류. 러너(uv/poetry/.venv) 자동 감지 | **없음** |
 | `typescript-check-verifier` | package.json·lockfile·CI의 실제 typecheck/lint/build/test·E2E 확인, Next/Nest 분기 | **없음** |
-| `doc-traceability-auditor` | RTM 정·역방향 링크, 유령/누락 컴포넌트, 문서 신선도 감사. `iso-doc-writer`(작성자)와 분리된 독립 감사자 | **없음** |
 | `security-reviewer` | 시크릿·인젝션·인가 누락·민감정보 로깅·timeout·TLS. 규약 보안 절 근거 + 도달 경로 실측, 이론상 취약점 미보고 | **없음** |
-| `test-gap-analyzer` | 변경 코드 ↔ 테스트 부재 지점 실측, STP/RTM 테스트 칸 대조, TC 후보 제안. 트리비얼 테스트 요구 금지 | **없음** |
+| `test-gap-analyzer` | 변경 코드 ↔ 테스트 부재 지점 실측, TC 후보 제안. 트리비얼 테스트 요구 금지 | **없음** |
 
 설계 원칙:
 
@@ -174,11 +180,11 @@ C++·Go·Python·TypeScript 혼합 프로젝트를 지원합니다. 프로젝트
 
 | 구성 | 지원 범위 |
 |---|---|
-| code-review / project-analysis / doc-sync / guideline-apply / harness-sync | 네 언어와 혼합 서비스; 언어별 실제 게이트 선택 |
+| code-review / project-analysis / guideline-apply / sdd-apply / harness-sync | 네 언어와 혼합 서비스; 언어별 실제 게이트 선택 |
 | msa-contract-check | 언어 독립 계약, TS 소비처·다중 구현·JSON 의미 비교 |
 | cpp-project-init / create-cpp-project / create-sample-project | C++ 전용 |
 | cpp-build-verifier / go-build-verifier / python-check-verifier / typescript-check-verifier | 각 언어별 검증 |
-| 조사·구조·보안·테스트·문서 역할 | 변경 언어와 실제 도달 경로에 맞게 선택 |
+| 조사·구조·보안·테스트 역할 | 변경 언어와 실제 도달 경로에 맞게 선택 |
 
 TypeScript 규약은 `typescript_guideline/`에서 공통 규칙을 제공하고 Next.js/NestJS별 참고자료를 분리합니다. 영속 상태·프로세스 변경에만 복구·lease/PID·경로안전 점검을 적용합니다. 검증 결과는 등록/실행/PASS/FAIL/SKIP/미실행과 지원·미지원·미검증 플랫폼을 구분합니다.
 
@@ -193,7 +199,7 @@ TypeScript 규약은 `typescript_guideline/`에서 공통 규칙을 제공하고
 | 필요한 능력 | 에이전트 | 사유 |
 |-------------|----------|------|
 | 사용자에게 되묻기(`AskUserQuestion`) | ❌ | 서브에이전트는 대화 턴이 없어 응답을 받을 수 없습니다 |
-| 다른 스킬 호출(`/code-review` 등) | ❌ | 하네스 에이전트 13개 중 `tools:`에 `Skill`·`Agent`를 가진 것은 **0개**입니다 |
+| 다른 스킬 호출(`/code-review` 등) | ❌ | 하네스 에이전트 11개 중 `tools:`에 `Skill`·`Agent`를 가진 것은 **0개**입니다 |
 | 여러 에이전트 오케스트레이션 | ❌ | 위와 같은 이유 |
 | 단계별 사용자 승인 | ❌ | 위와 같은 이유 |
 | 단일 관심사의 조사·검증·리뷰를 격리된 컨텍스트에서 수행 | ✅ | 에이전트의 본래 용도 |
@@ -291,3 +297,55 @@ user-invocable: true
 공통 원본에서 두 제품의 스킬 9개·역할 13개를 배포했습니다. 배포 비교 162파일 일치, Codex 13역할 TOML 파싱, YAML frontmatter 검사, 셸 6파일 문법·실행권한 검사, 동기화 회귀 테스트 3건을 확인했습니다. macOS 기본 Bash 3.2에서 기존 verify_project.sh의 case 파싱 오류를 의미가 같은 괄호 1개 추가로 교정했습니다.
 
 새 Codex CLI 세션에서 project-analysis/code-review/harness-sync 및 TypeScript 역할 노출을, 새 Claude CLI 세션에서 TypeScript 역할 선택을 확인했습니다. 실제 TS 검증은 JobFit의 lint/typecheck/build·단위 26건, TaskForge JS의 build/lint/format check·단위 9건이 통과했습니다. 실행 환경은 Node 26.7·npm 11.19이며 CI Node 22와 다릅니다. 이번 변경에서 전체 C++/Go/Python 빌드·Docker/E2E·타 플랫폼 실행은 수행하지 않았습니다. 이전 절의 과거 검증 기록은 해당 시점의 기록입니다.
+
+## 9. 2026-12-30 ISO 문서 기반 방식 폐지
+
+사용자 결정에 따라 ISO 문서(SRS/SAD/STP/RTM/SPR) 기반 개발 방식을 삭제했습니다. `iso-doc-writer`·`doc-traceability-auditor` 역할과 `doc-sync` 스킬, 언어별 `ISO_DOCUMENTS_CONVENTION.md`와 `ISO_MSA_CONVENTION.md`를 제거하여 스킬 8개·역할 11개가 되었습니다. §6·§8에 남은 해당 이름과 개수는 그 시점의 기록입니다.
+
+- 분석 보고서와 task list는 `/project-analysis`에서, 기존 문서의 갱신은 각 스킬 절차에서 main session이 직접 수행합니다.
+- 계약 형식·호환성 검사·서비스 카탈로그는 `msa_guideline/MSA_ARCHITECTURE.md` §12로, OpenAPI 스냅샷 스크립트는 `python_guideline/CODING_CONVENTION.md`로 옮겼습니다.
+- `sync_harness.py`는 원본에서 삭제된 항목을 설치본에서 지우지 않습니다. 스킬·역할을 삭제할 때는 이전 manifest로 관리 대상임을 확인한 뒤 양쪽 설치본에서 별도로 제거합니다.
+
+검증(macOS arm64, Python 3.14.11): 동기화 회귀 테스트 3건 통과, 격리 홈과 실제 홈에 156파일 배포 후 재비교 변경 0, Codex TOML 11개 파싱, 스킬 8개 이름 일치를 확인했습니다. 새 세션에서의 인식과, 내용을 고친 스킬(`/project-analysis`·`/code-review`·`/guideline-apply`·`/cpp-project-init`·`/create-cpp-project`·`/create-sample-project`·`/msa-contract-check`)의 실제 실행은 미검증입니다.
+
+## 10. 2026-12-31 `/sdd-apply` 추가
+
+OpenGoal 1.2.0 기반 SDD 개발 절차를 프로젝트마다 적용하는 스킬을 추가하여 스킬 9개·역할 11개가 되었습니다. 특정 프로젝트의 제품·도구·이슈 관리에 묶인 규칙은 넣지 않았습니다.
+
+**검증됨 (macOS arm64, Python 3.14.11)**
+
+- 임시 저장소에서 공유·로컬 방식을 bash와 zsh로 각각 실행: 템플릿 분기, 제목 7개, 추적·제외 결과가 기대와 일치. 일부 문서만 제외하거나 예외 규칙(`!`)이 있는 저장소의 판별도 확인.
+- 실제 프로젝트 사본 2개(로컬 1, 공유 1)에 처음 보는 에이전트가 문서만 보고 적용. 공유 사본에서는 작은 문서 수정 목표를 목표 작성부터 보관까지 진행. 이때 나온 지적과 별도의 독립 검토 지적을 반영하고, 반영한 변경분을 새 에이전트가 다시 검토해 나온 9건도 반영.
+- 설치본으로 실제 프로젝트 1개에 로컬 방식 적용. 읽기 전용 새 Claude 세션이 `/opgl:scout` 후 확정 전 구현 금지, 보관 전 검증 순서, 완료 게이트, 작업 목록의 위치를 문서대로 답함.
+- 같은 날 실제 프로젝트 7개에 추가 적용(공유 1, 로컬 6). 사용자가 적용을 직접 지시하여 확인 질문은 생략하고 템플릿 배치를 스크립트로 수행. Phase 4 검사를 통과했고 `git status`에는 의도한 변경만 나타남.
+- 동기화 회귀 테스트 3건 통과, 두 홈에 164파일 배포 후 재비교 변경 0. 새 Claude 세션과 Codex 0.180.0의 스킬 목록에서 `sdd-apply` 인식.
+
+**미검증**
+
+- 최종본으로 코드 변경 목표를 끝까지 진행하는 일. 위 사본의 목표는 반영 전 판본으로 진행했고, 새 세션의 코드 리뷰 단계는 생략했습니다.
+- 추가 적용한 7개에서 완료 게이트 명령을 실행하는 일과 새 세션의 `/opgl:scout`. 명령은 존재만 확인했습니다.
+- Codex에서 스킬을 실제로 실행하는 일, Linux와 Windows, `/opgl:spec`·병렬 목표·하위 목표와 함께 쓰는 경우.
+
+**제약**
+
+- Codex 변환은 `SKILL.md`에서 `/<스킬 이름>` 뒤에 `-`가 이어지는 문자열도 호출 표기로 바꿉니다. 스킬 이름으로 시작하는 임시 파일 경로를 쓰지 않습니다(배포 중 실제로 발생해 파일 이름을 바꿈).
+
+## 11. 2026-12-31 문서 ID 폐지
+
+사용자 결정에 따라 문서에 붙이던 `<약어>-CONV-001` 형식의 번호를 폐지했습니다. 문서는 파일 경로로 가리킵니다.
+
+- `/cpp-project-init`과 `/create-cpp-project`의 템플릿에서 `문서 ID` 행을, 두 스킬의 토큰 표에서 `{{PROJECT_ABBR}}`을 제거했습니다. 이 토큰은 문서 ID에만 쓰였습니다.
+- `cpp_guideline/`(`{{PROJECT_PREFIX}}`)과 `typescript_guideline/`(`{{PROJECT_ABBR}}`)의 규약 템플릿에서도 같은 행과 토큰을 제거했고, `/guideline-apply`의 질문 목록에서 `{{PROJECT_ABBR}}`을 뺐습니다.
+- 이미 만든 프로젝트의 문서는 자동으로 바뀌지 않습니다.
+
+## 12. 2026-12-31 다른 스킬과 SDD 연결
+
+`/sdd-apply`가 배치하는 절차는 `/code-review`를 가리켰지만 다른 스킬은 SDD 문서를 알지 못했습니다. 아래를 보완했습니다.
+
+- `/code-review`: 변경의 의도를 `GOAL.md`·`DESIGN.md`에서 확인합니다. 보류 항목은 프로젝트가 정한 목록에 적고, 없으면 `docs/BACKLOG.md`에 적습니다.
+- `/project-analysis`: 고른 task를 `docs/sdd-workflow.md`의 절차로 시작하도록 안내하고, 개선 목록을 두지 않는 프로젝트에서는 기록 위치를 확인합니다.
+- `/cpp-project-init`·`/create-cpp-project`·`/guideline-apply`: 다음 단계에 `/sdd-apply`를 추가했습니다.
+- `sdd-workflow.md` 템플릿: 코드 리뷰의 통과 조건에 보류를, 대조 단계에 `REVIEW` 항목의 사용자 판단을 넣고, 보류 항목의 기록 위치를 `/code-review`와 맞췄습니다. 이미 적용한 프로젝트의 사본은 자동으로 바뀌지 않습니다.
+- 실행할 때 생기는 `__pycache__/`를 Git 추적에서 제외했습니다.
+
+검증(macOS arm64, Python 3.14.11): 동기화 회귀 테스트 3건 통과, 격리 홈과 실제 홈에 164파일 배포 후 재비교 변경 0, 작성에 참여하지 않은 에이전트의 전체 변경 리뷰 1회와 지적 반영을 확인했습니다. 고친 스킬 5개의 실제 실행과 새 세션에서의 동작은 미검증입니다.

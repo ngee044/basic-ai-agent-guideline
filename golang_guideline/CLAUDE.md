@@ -7,7 +7,6 @@
 - 이 프로젝트는 `global_guideline/CLAUDE.md`(사용자 전역 지침)를 상속합니다. 아래 규칙은 전역 지침에 종속되며, 충돌 시 전역 지침이 우선합니다.
 - 한국어·존댓말로 응답하고, 불필요한 서론/요약은 생략합니다.
 - 임의로 커밋·PR을 생성하지 않습니다. 커밋·PR은 사용자가 직접 수행하며, 사용자가 명시적으로 요청한 경우에만 대행합니다.
-- 모든 분석·설계는 ISO 기반 문서로 작성하고 적합성·추적성을 확보합니다. 추적성의 우선순위는 0티어입니다.
 - 문서는 프로젝트 하위 `docs/` 폴더에 저장하고, `docs/` 경로는 `.gitignore`에 추가하여 커밋되지 않도록 관리합니다.
 - 추측하지 않습니다. 모르면 검색·확인 후 답변하고, 지시가 불명확하면 되물어봅니다.
 - 컴파일/타입체크가 가능한 언어이므로, 작업 완료 전 반드시 빌드·검사를 통과(에러 0)시킵니다.
@@ -15,7 +14,7 @@
 
 ## 이 템플릿 사용법
 
-1. `golang_guideline/CODING_CONVENTION.md`와 `golang_guideline/ISO_DOCUMENTS_CONVENTION.md`를 실제 프로젝트의 `docs/` 폴더로 복사합니다.
+1. `golang_guideline/CODING_CONVENTION.md`를 실제 프로젝트의 `docs/` 폴더로 복사합니다.
 2. 이 `CLAUDE.md`를 실제 프로젝트 루트로 복사합니다.
 3. 파일 내 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{MODULE_PATH}}`, `{{APP}}`, `{{DB}}`, `{{CACHE}}`)를 프로젝트 값으로 채웁니다.
 4. 기술 스택·명령·레이아웃이 프로젝트 실제와 다르면 해당 섹션을 조정합니다.
@@ -59,7 +58,7 @@ golangci-lint run                 # 린터 (설정: .golangci.yml)
 ├── pkg/               # 외부 프로젝트에서 재사용 가능한 공개 패키지(신중히 사용)
 ├── api/               # OpenAPI 스펙 등 API 계약 (예: api/openapi.yaml)
 ├── configs/           # 설정 파일 템플릿·예시
-└── docs/              # ISO 문서 + 규약 (CODING_CONVENTION.md, ISO_DOCUMENTS_CONVENTION.md)
+└── docs/              # 규약 (CODING_CONVENTION.md)
 ```
 
 ## MSA 구성 [선택]
@@ -84,7 +83,7 @@ monorepo 멀티 서비스 트리 예시(단일 서비스 레이아웃 위에 서
 │   └── platform/              # 공유 인프라(로깅·trace·설정 등, 도메인 로직 아님)
 ├── api/                       # 서비스별 계약: OpenAPI(.yaml)·gRPC(.proto)
 ├── deploy/                    # 서비스별 컨테이너·오케스트레이션({{ORCHESTRATOR}})
-└── docs/                      # 시스템/서비스 ISO 문서
+└── docs/                      # 시스템/서비스 문서
 ```
 
 ## 핵심 규약 요약
@@ -98,11 +97,9 @@ monorepo 멀티 서비스 트리 예시(단일 서비스 레이아웃 위에 서
 - 공개 API 경계로 넘어가는 모든 함수는 첫 인자로 `context.Context`를 받습니다.
 - 포맷은 `gofmt`, 로깅은 `log/slog`를 사용합니다.
 
-## ISO 문서
+## 문서
 
-- ISO 문서 규약은 `docs/ISO_DOCUMENTS_CONVENTION.md`를 참조합니다.
-- 필수 문서: SRS(`docs/requirements/SRS.md`), 아키텍처(`docs/architecture/ARCHITECTURE.md`), 상세 설계(`docs/design/DESIGN.md`), API 명세(`docs/api/openapi.yaml`), 테스트 계획/결과(`docs/test/`), 추적성 매트릭스(`docs/traceability/TRACEABILITY.md`).
-- feature 추가·bugfix 시 관련 ISO 문서(요구사항·설계·API·추적성)를 함께 갱신하여 코드-문서 정합성을 유지합니다.
+- API 계약이 바뀌면 `api/openapi.yaml`을, 실행 방법·구성이 바뀌면 README를 함께 갱신합니다.
 
 ## 하네스 활용
 
@@ -115,10 +112,8 @@ monorepo 멀티 서비스 트리 예시(단일 서비스 레이아웃 위에 서
 | 중복·구조 리뷰 | `structure-reviewer` | |
 | 데드 코드·미구현 탐지 | `dead-code-hunter` | 미사용 export·미등록 파일 판정 시 Go 관례(대문자 export, `internal/`) 확인 필요 |
 | 표준·외부 API 확인 | `code-researcher` | |
-| ISO 문서 작성·갱신 | `iso-doc-writer` | |
 | 빌드·검사 게이트 실행 | `go-build-verifier` | `gofmt` → `go vet` → `golangci-lint`(설정 시) → `go build` → `go test -race` 실행·에러 분류 |
 | 보안 관점 리뷰 | `security-reviewer` | 규약 §보안 기본 근거. 시크릿·SQL 조립·인가 누락·timeout 부재를 도달 경로 실측으로 지적 |
-| 문서-코드 정합성 | `/doc-sync` | 갱신 판정 → `iso-doc-writer` → `doc-traceability-auditor` 독립 감사 |
 
 - `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Go 게이트는 `go-build-verifier`가 실행하며, `/code-review` Phase 4에서 언어에 따라 자동 선택됩니다.
 

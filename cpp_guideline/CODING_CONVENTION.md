@@ -2,13 +2,12 @@
 
 | 항목 | 내용 |
 |------|------|
-| 문서 ID | `{{PROJECT_PREFIX}}-CONV-001` |
 | 대상 | {{PROJECT_NAME}} (CppToolkit 기반 C++23 프로젝트: 라이브러리 모듈 + 애플리케이션 서버/클라이언트) |
 | 언어 표준 | C++23 (`CMAKE_CXX_STANDARD 23`) |
 | 포맷터 | `.clang-format` (GNU 기반, Tab 들여쓰기, 170 컬럼) |
 | 상태 | 활성 (Active) |
 
-> 본 문서는 **CppToolkit 및 그 소비 애플리케이션에 실제로 적용된 관례를 추출·일반화한 범용 템플릿**입니다. 새 C++ 프로젝트의 `docs/`로 복사해 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{PROJECT_PREFIX}}`, `{{MODULE_NAME}}`, `{{NAMESPACE}}`)를 채워 사용합니다. 규약 자체(C++23, `.clang-format` 설정, 후행 반환 타입, `std::expected` 오류 규약, `#pragma once`, 명명 규칙 등)는 보편 규칙이므로 그대로 유지합니다. 새 코드는 본 문서를 따르고, 기존 코드를 수정할 때는 주변 코드의 스타일에 맞춥니다. 신규 규칙 제안은 PR 논의를 통해 본 문서를 갱신한 뒤 적용합니다.
+> 본 문서는 **CppToolkit 및 그 소비 애플리케이션에 실제로 적용된 관례를 추출·일반화한 범용 템플릿**입니다. 새 C++ 프로젝트의 `docs/`로 복사해 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{MODULE_NAME}}`, `{{NAMESPACE}}`)를 채워 사용합니다. 규약 자체(C++23, `.clang-format` 설정, 후행 반환 타입, `std::expected` 오류 규약, `#pragma once`, 명명 규칙 등)는 보편 규칙이므로 그대로 유지합니다. 새 코드는 본 문서를 따르고, 기존 코드를 수정할 때는 주변 코드의 스타일에 맞춥니다. 신규 규칙 제안은 PR 논의를 통해 본 문서를 갱신한 뒤 적용합니다.
 
 ---
 
@@ -17,7 +16,7 @@
 - 본 컨벤션은 프로젝트의 모든 C++ 소스(`*.h`, `*.hpp`, `*.cpp`)와 `Samples/`(있는 경우) 예제에 적용됩니다.
 - `vcpkg_installed/`, `build/`, 서브모듈(예: `.CppToolkit/`, `.cpp_tool_kit/`) 등 생성물·외부 의존성에는 적용하지 않습니다. 서브모듈은 해당 저장소의 규약을 따릅니다.
 - 포맷팅(들여쓰기, 줄바꿈, 중괄호 위치)은 모두 `.clang-format`에 위임합니다. 본 문서는 포맷터가 강제할 수 없는 **명명·구조·관용구**를 규정합니다.
-- 짝 문서: 모듈 사용법·CMake 작성·링크 규약(폴더명↔타겟명↔네임스페이스 매핑, vcpkg↔`find_package`↔링크 타겟 매핑, 모듈별 API 반환 타입 표)은 프로젝트별 `module_usage_guide.md`(`{{PROJECT_PREFIX}}-USAGE-001`)에 둡니다. 본 문서(스타일·관용구)와 그 문서(사용법·빌드)는 짝을 이룹니다.
+- 짝 문서: 모듈 사용법·CMake 작성·링크 규약(폴더명↔타겟명↔네임스페이스 매핑, vcpkg↔`find_package`↔링크 타겟 매핑, 모듈별 API 반환 타입 표)은 프로젝트별 `module_usage_guide.md`에 둡니다. 본 문서(스타일·관용구)와 그 문서(사용법·빌드)는 짝을 이룹니다.
 
 ---
 
@@ -454,7 +453,7 @@ CppToolkit 기반 프로젝트에서 신규/AI 개발자가 거의 항상 처음
 2. **폴더명 ≠ 링크 타겟명 ≠ 네임스페이스.** `target_link_libraries(...)`에는 폴더명이 아니라 **CMake 타겟명**을 씁니다(대표 함정: `ThreadPool/` 폴더 → 타겟 `Thread` → 네임스페이스 `Thread`). 이미 존재하는 모듈을 소비할 때는 상위 타겟만 링크하면 하위 의존이 `PUBLIC`으로 전파됩니다.
 3. **vcpkg 패키지명 ≠ `find_package` 이름 ≠ 링크 타겟.** 새 외부 의존을 붙일 때, `vcpkg.json`에 적는 패키지명으로 `find_package()`를 부르면 실패합니다(예: `librabbitmq` → `find_package(rabbitmq-c)` → `rabbitmq::rabbitmq`). 세 이름의 불일치가 신규 CMake 작성 시 가장 흔한 실패 원인입니다.
 
-> 이 세 매핑 표(폴더↔타겟↔네임스페이스, vcpkg↔`find_package`↔링크 타겟, 모듈별 API 반환 타입)는 프로젝트마다 다르므로 각 프로젝트의 `module_usage_guide.md`(`{{PROJECT_PREFIX}}-USAGE-001`)에 두고, 본 문서는 그 존재와 원칙만 규정합니다. 새 모듈 추가 시 그 문서의 CMake 템플릿과 등록 절차를 그대로 따릅니다.
+> 이 세 매핑 표(폴더↔타겟↔네임스페이스, vcpkg↔`find_package`↔링크 타겟, 모듈별 API 반환 타입)는 프로젝트마다 다르므로 각 프로젝트의 `module_usage_guide.md`에 두고, 본 문서는 그 존재와 원칙만 규정합니다. 새 모듈 추가 시 그 문서의 CMake 템플릿과 등록 절차를 그대로 따릅니다.
 
 ---
 
@@ -690,4 +689,4 @@ namespace {{NAMESPACE}}
 - [ ] 명령/메시지 라우팅은 핸들러 맵(§17)인가? `if / else if` 체인이 아닌지, 등록이 생성자에 모여 있는지 확인.
 - [ ] 미등록 명령·빈 명령/페이로드를 조용히 무시하지 않고 로그 + `std::unexpected`로 반환하는가? 오래 걸리는 핸들러는 ThreadPool로 위임했는가.
 - [ ] CMake: 소스 명시 나열(GLOB 금지), 링크는 타겟명(§15.1), 새 외부 의존은 `find_package`/링크 타겟 매핑 일치.
-- [ ] 관련 ISO 문서(요구사항·설계·추적성 등) 갱신 필요 시 함께 갱신.
+- [ ] README·모듈 사용 가이드 등 관련 문서 갱신 필요 시 함께 갱신.

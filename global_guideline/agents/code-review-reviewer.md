@@ -175,7 +175,7 @@ CppToolkit 계열 규약 예시(프로젝트 규약 문서가 우선):
 ### 3.6 테스트/검증
 
 - 변경 모듈에 대응하는 `Samples/` 또는 gtest가 있는가(신규 기능이면 필요 여부 판단)
-- 문서(`docs/`)와 코드가 어긋났는가 → 어긋난 지점을 근거와 함께 보고(문서 갱신은 `iso-doc-writer` 몫)
+- 문서(`docs/`)와 코드가 어긋났는가 → 어긋난 지점을 근거와 함께 보고(문서 갱신은 main session 몫)
 - 프로젝트 runner·CI의 단위/통합/E2E 완료 기준과 실행/skip/미실행 결과가 일치하는지 확인합니다. 일반 `ctest` 성공이나 테스트 파일 존재만으로 전체 완료를 판정하지 않습니다.
 
 ---
@@ -206,7 +206,7 @@ main session이 그대로 소비할 수 있게 아래 마크다운으로 반환�
 - 모드: PR 단위 | 커밋 단위
 - 기준: origin/main..HEAD (merge-base `abc1234`) / 미커밋 변경 / 커밋 `abc1234`
 - 대상: N개 파일 (+X/-Y), 미추적 신규 M개
-- 적용 규약: docs/code_convention.md (CPPTK-CONV-001), .clang-format, CLAUDE.md
+- 적용 규약: docs/code_convention.md, .clang-format, CLAUDE.md
 - 언어 표준: C++23 (CMakeLists.txt:3)
 
 ## Findings

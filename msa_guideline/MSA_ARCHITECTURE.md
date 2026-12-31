@@ -2,8 +2,6 @@
 
 이 저장소에서 MSA(Microservices Architecture) 원칙의 **단일 진실 원천(SSOT)** 입니다. 언어에 독립적인 아키텍처 규약을 담으며, 언어별 가이드라인(`golang_guideline/`, `python_guideline/`, `cpp_guideline/`)은 심층 원칙을 반복 서술하지 않고 "상세는 `msa_guideline/MSA_ARCHITECTURE.md` 참조"로 위임한 뒤, 각 언어의 구체적 관용구·라이브러리만 담습니다. 실제 시스템에 복사할 때는 `{{PLACEHOLDER}}`를 채워 사용합니다.
 
-짝 문서: `ISO_MSA_CONVENTION.md`(ISO 문서 규약·추적성은 짝 문서가 담당).
-
 ## 문서의 목적과 범위
 
 - 목적: 시스템을 여러 서비스로 나눌 때의 **경계·통신·데이터·운영** 관심사에 대한 공통 결정 기준을 제공합니다. 각 영역을 "원칙 → 규칙 → 결정 기준(표) → 안티패턴" 순으로 실무 관점에서 서술합니다.
@@ -125,7 +123,7 @@
 
 ### 이벤트 봉투(envelope) 최소 규격
 
-async 이벤트는 공통 봉투(envelope)로 감싸 발행합니다. 이 최소 규격은 `ISO_MSA_CONVENTION.md`에서 시스템 공유 스키마(`docs/shared/`)로 고정하여 모든 이벤트가 따르도록 관리합니다. `event_id`는 소비자 dedup 키(6장), `trace_id`는 관측성 전파(8장)에 쓰입니다.
+async 이벤트는 공통 봉투(envelope)로 감싸 발행합니다. 이 최소 규격은 시스템 공유 스키마로 한 곳에 고정하여 모든 이벤트가 따르도록 관리합니다. `event_id`는 소비자 dedup 키(6장), `trace_id`는 관측성 전파(8장)에 쓰입니다.
 
 ```json
 {
@@ -424,7 +422,7 @@ saga는 여러 로컬 트랜잭션의 시퀀스이며, 각 단계 실패 시 **�
 | mTLS | 전송 구간 상호 인증·암호화, 애플리케이션 코드 부담 적음 | 인증서 발급·회전(rotation) 인프라 필요 |
 | JWT 전파 | 세밀한 신원/클레임 전달, 게이트웨이 인증 재사용 | 서명키 관리·만료·검증 로직 필요, 토큰 크기 |
 
-- 대개 둘을 함께 씁니다: 전송은 mTLS, 신원/권한 정보는 JWT 클레임으로 전파. 보안 요구사항은 ISO/IEC 27001 맥락으로 `ISO_MSA_CONVENTION.md`에 요구사항화하여 추적합니다.
+- 대개 둘을 함께 씁니다: 전송은 mTLS, 신원/권한 정보는 JWT 클레임으로 전파.
 
 ### 안티패턴
 
@@ -441,7 +439,7 @@ saga는 여러 로컬 트랜잭션의 시퀀스이며, 각 단계 실패 시 **�
 ### 규칙
 
 - 한 서비스 배포가 다른 서비스의 동시 배포를 강제하지 않아야 합니다(no lockstep deploy). lockstep이 필요하면 그것은 분산 모놀리스 신호입니다.
-- 계약은 명시적 산출물로 관리합니다: 동기 API는 OpenAPI(REST)/스키마 정의(gRPC), 비동기 이벤트는 이벤트 스키마(예: AsyncAPI 또는 JSON Schema)로 기술하고 `ISO_MSA_CONVENTION.md`의 계약/이벤트 카탈로그에 등록합니다.
+- 계약은 명시적 산출물로 관리합니다: 동기 API는 OpenAPI(REST)/스키마 정의(gRPC), 비동기 이벤트는 이벤트 스키마(예: AsyncAPI 또는 JSON Schema)로 기술하고 서비스 카탈로그에 등록합니다(아래 "계약 원본과 서비스 카탈로그").
 - 계약 버전은 **semver**를 따릅니다:
 
 | 변경 | semver | 호환성 |
@@ -460,6 +458,28 @@ saga는 여러 로컬 트랜잭션의 시퀀스이며, 각 단계 실패 시 **�
 - **lockstep deployment**: 여러 서비스를 항상 함께 배포. → 계약 호환성·expand/contract로 독립 배포.
 - **계약 없는 결합**: 스키마 합의·버전·contract test 없이 필드에 의존. → 버전된 계약 + CDC.
 - **breaking change 무통보 배포**: 소비자 파괴. → semver + expand/contract + CDC 게이트.
+
+### 계약 원본과 서비스 카탈로그
+
+계약 원본은 제공 서비스가 소유하고, 코드와 같은 저장소에서 버전 관리합니다.
+
+| 통신 유형 | 계약 형식 | 호환성 검사(예) |
+| --- | --- | --- |
+| 동기 REST | OpenAPI(`openapi.yaml`) | OpenAPI diff, consumer-driven contract test |
+| 동기 gRPC | protobuf(`.proto`) | `buf lint` / `buf breaking --against '.git#branch=main'` |
+| 비동기 이벤트 | AsyncAPI(`asyncapi.yaml`) 또는 스키마 레지스트리 등록 스키마 | `asyncapi validate`, 레지스트리 호환성 모드 |
+
+- 코드에서 생성하는 계약은 CI에서 재생성한 뒤 `git diff --exit-code`로 드리프트를 검출합니다.
+- breaking change로 새 버전을 병행 제공하면 구버전 폐기 일정(deprecation window)을 카탈로그에 기록합니다.
+
+서비스 카탈로그는 서비스의 소유권·계약·의존을 한 표로 관리합니다.
+
+| 서비스 | 소유팀 | 책임(bounded context) | 노출 API | 발행 이벤트 | 구독 이벤트 | 의존 서비스 | 데이터 저장소 | 상태 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| {{SERVICE_NAME}} | {{TEAM}} | 주문 관리 | `POST /orders` | `OrderCreated` | `PaymentApproved` | payment-svc | orders-db({{DB}}) | Active |
+
+- 상태 값: `Planned` / `Active` / `Deprecated` / `Retired`.
+- 두 서비스가 같은 데이터 저장소를 가리키면 공유 DB 안티패턴(2장)입니다.
 
 ## 레포 전략(monorepo vs polyrepo)
 

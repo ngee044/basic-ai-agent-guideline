@@ -5,7 +5,6 @@
 ## 먼저 확인할 자료
 
 - 코드 규약: `docs/CODING_CONVENTION.md`
-- ISO 문서·추적성: `docs/ISO_DOCUMENTS_CONVENTION.md`
 - 프레임워크별 참고: `docs/references/typescript-frameworks.md`
 - 실제 명령·버전: 루트/대상 서비스 `package.json`, lockfile, CI, 설치된 프레임워크 문서
 

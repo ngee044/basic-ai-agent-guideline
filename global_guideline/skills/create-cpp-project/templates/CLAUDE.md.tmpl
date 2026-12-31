@@ -63,13 +63,13 @@ clang-format --dry-run --Werror $(git ls-files '*.h' '*.cpp')
 
 ## 문서
 
-`docs/` 는 `.gitignore` 대상입니다. 요구사항이 확정되면 `iso-doc-writer` 로 ISO 문서(SRS/SAD/STP/RTM)를 작성하고, 이후 변경 시 `/doc-sync` 로 갱신합니다. 요구사항이 없는 상태에서 빈 ISO 문서를 만들지 않습니다.
+`docs/` 는 `.gitignore` 대상입니다. 아래 문서가 다루는 내용이 바뀌면 함께 갱신합니다.
 
-| 문서 | 문서 ID | 내용 |
-|------|---------|------|
-| `docs/ARCHITECTURE_STYLE.md` | `{{PROJECT_ABBR}}-ARCH-001` | 구조 명칭·컴포넌트 규칙 |
-| `docs/CODING_CONVENTION.md` | `{{PROJECT_ABBR}}-CONV-001` | 코드 규약 SSOT |
-| `docs/project_concept.md` | `{{PROJECT_ABBR}}-CONCEPT-001` | 프로젝트 경계 |
+| 문서 | 내용 |
+|------|------|
+| `docs/ARCHITECTURE_STYLE.md` | 구조 명칭·컴포넌트 규칙 |
+| `docs/CODING_CONVENTION.md` | 코드 규약 SSOT |
+| `docs/project_concept.md` | 프로젝트 경계 |
 
 ## 검증 절차
 

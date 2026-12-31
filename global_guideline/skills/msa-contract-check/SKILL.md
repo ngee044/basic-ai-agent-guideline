@@ -6,7 +6,7 @@ user-invocable: true
 
 # MSA 계약 호환성 검사
 
-`msa_guideline/ISO_MSA_CONVENTION.md`의 계약 검사 절차를 실행하는 스킬입니다. **검사와 보고만** 하며 코드·스키마를 수정하지 않습니다.
+`msa_guideline/MSA_ARCHITECTURE.md` §12의 계약 호환성 규칙을 검사하는 스킬입니다. **검사와 보고만** 하며 코드·스키마를 수정하지 않습니다.
 
 한쪽 저장소만 보면 계약 파기를 탐지할 수 없습니다. provider와 consumer **양쪽 경로**를 확보하는 것이 전제입니다.
 
@@ -130,7 +130,7 @@ rg -n '<필드명|메서드명|이벤트명>' <consumer 경로> -g '*.go' -g '*.
 
 ## 권고
 - expand-contract 순서: 새 필드 추가 배포 → consumer 전환 → 구 필드 제거 (`msa_guideline/MSA_ARCHITECTURE.md` 통신·배포 절 참조)
-- 계약 문서(docs/contracts/) 갱신 필요 시 `/doc-sync` 또는 `iso-doc-writer`
+- 계약 문서(docs/contracts/) 갱신 필요 여부
 ```
 
 ---

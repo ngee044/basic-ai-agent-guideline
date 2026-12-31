@@ -1,6 +1,6 @@
 ---
 name: guideline-apply
-description: 프로젝트와 하위 서비스의 C++·Go·Python·TypeScript 구성을 판별해 언어별 지침·규약·ISO 문서 템플릿을 배치한다. 기존 지침과 문서 Git 정책을 보존하고 플레이스홀더를 실제 값으로 치환한다.
+description: 프로젝트와 하위 서비스의 C++·Go·Python·TypeScript 구성을 판별해 언어별 지침·코드 규약 템플릿을 배치한다. 기존 지침과 문서 Git 정책을 보존하고 플레이스홀더를 실제 값으로 치환한다.
 user-invocable: true
 ---
 
@@ -18,7 +18,7 @@ ls ~/basic-ai-agent-guideline/golang_guideline 2>/dev/null
 git -C ~/basic-ai-agent-guideline log -1 --format='%h %ad' --date=short 2>/dev/null
 # 대상 프로젝트 (기본: 현재 디렉터리)
 pwd && git rev-parse --is-inside-work-tree 2>/dev/null
-ls CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMENTS_CONVENTION.md 2>/dev/null
+ls CLAUDE.md docs/CODING_CONVENTION.md 2>/dev/null
 ```
 
 | 상황 | 처리 |
@@ -62,7 +62,6 @@ git submodule status 2>/dev/null
 mkdir -p docs
 cp "$REPO/<lang>_guideline/CLAUDE.md" ./CLAUDE.md
 cp "$REPO/<lang>_guideline/CODING_CONVENTION.md" docs/CODING_CONVENTION.md
-cp "$REPO/<lang>_guideline/ISO_DOCUMENTS_CONVENTION.md" docs/ISO_DOCUMENTS_CONVENTION.md
 ```
 
 MSA 포함 시 추가:
@@ -70,7 +69,7 @@ MSA 포함 시 추가:
 | 원본 | 대상 |
 |------|------|
 | `msa_guideline/CLAUDE.md` | 시스템 **상위 레포** 루트 (단일 서비스 레포면 언어판 CLAUDE.md가 루트 — 겹치면 어느 쪽을 루트에 둘지 질문) |
-| `msa_guideline/MSA_ARCHITECTURE.md`, `msa_guideline/ISO_MSA_CONVENTION.md` | `docs/` |
+| `msa_guideline/MSA_ARCHITECTURE.md` | `docs/` |
 
 - 이미 존재하는 파일은 건너뛰고 보고합니다(Phase 0의 판단에 따름).
 - TypeScript 판은 `typescript_guideline/references/typescript-frameworks.md`도 규약 문서 옆 `references/typescript-frameworks.md`에 복사합니다. Next.js/NestJS 참고 절은 실제 프레임워크에 해당할 때만 적용합니다.
@@ -84,7 +83,7 @@ MSA 포함 시 추가:
 1. 토큰 수집:
 
 ```bash
-grep -ohE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMENTS_CONVENTION.md | sort -u
+grep -ohE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md | sort -u
 ```
 
 2. **자동 확보 가능한 값**부터 채웁니다 (Edit로 치환):
@@ -96,7 +95,7 @@ grep -ohE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMEN
 | `{{GO_VERSION}}` / `{{PYTHON_VERSION}}` | go.mod `go` directive / pyproject `requires-python` |
 | `{{TODAY}}` | `date +%F` |
 
-3. 판단이 필요한 값(`{{PROJECT_ABBR}}`, `{{DB}}`, 인프라, 포트 등)은 `AskUserQuestion` **1회로 묶어** 질문합니다.
+3. 판단이 필요한 값(`{{DB}}`, 인프라, 포트 등)은 `AskUserQuestion` **1회로 묶어** 질문합니다.
 4. 응답을 받지 못했거나 아직 정해지지 않은 값은 **토큰을 그대로 두고** 보고서에 목록화합니다. 임의 값 창작 금지.
 
 ---
@@ -116,13 +115,13 @@ grep -n "^docs/\|^CLAUDE\.md\|^\.claude/" .gitignore 2>/dev/null   # 이미 있�
 ## Phase 5 — 검증·보고
 
 ```bash
-grep -rnE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMENTS_CONVENTION.md
+grep -rnE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md
 ```
 
 ```markdown
 ## 배치 완료: <프로젝트명>
 - 템플릿: golang_guideline (레포 커밋 `abc1234`)
-- 배치: CLAUDE.md, docs/CODING_CONVENTION.md, docs/ISO_DOCUMENTS_CONVENTION.md
+- 배치: CLAUDE.md, docs/CODING_CONVENTION.md
 - 건너뜀: (기존 파일 존재 시 목록)
 - 치환: 8개 토큰 완료 / 잔존 2개 (`{{DB}}`, `{{CACHE}}`) — 인프라 확정 후 채우십시오
 - .gitignore: docs/·CLAUDE.md 추가(로컬 전용) | 기존 항목 존재로 생략 | 사용자 요청으로 미추가
@@ -130,7 +129,8 @@ grep -rnE '\{\{[A-Z_]+\}\}' CLAUDE.md docs/CODING_CONVENTION.md docs/ISO_DOCUMEN
 ## 다음 단계
 1. 잔존 토큰 확정
 2. 기존 코드가 있으면 `/project-analysis`로 현황 분석
-3. 코드 작성 후 `/code-review`
+3. `/sdd-apply`로 목표 기반 개발 절차 적용(선택)
+4. 코드 작성 후 `/code-review`
 ```
 
 ---

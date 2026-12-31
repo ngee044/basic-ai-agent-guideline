@@ -30,6 +30,7 @@ ls docs/ CLAUDE.md AGENTS.md .clang-format vcpkg.json 2>/dev/null
    - 현재 브랜치 ≠ 기본 브랜치 → **PR 단위**: `merge-base(origin/<default>, HEAD)..HEAD` + 미커밋 변경 + 미추적 신규 파일
    - 현재 브랜치 == 기본 브랜치 → **커밋 단위**: 미커밋 변경이 있으면 그것, 없으면 `HEAD` 커밋
    - PR이 이미 열려 있으면 `gh pr view --json number,title,body,url,baseRefName` 로 의도를 확인합니다.
+   - `docs/sdd-workflow.md`가 있는 프로젝트이면 이번 변경의 `GOAL.md`와 같은 폴더의 `DESIGN.md`(있으면)를 읽고, 완료 조건·`## Decisions`·`## Out of scope`를 의도와 범위의 기준으로 삼습니다. 위치는 `docs/` 또는 `docs/parallel/<name>/`이고, 보관한 뒤이면 `docs/archive/goals/<날짜>-<id>/`입니다. 어느 목표의 변경인지 분명하지 않으면 사용자에게 확인하고, 목표 없이 고친 작은 변경이면 생략합니다. 문서와 코드의 대조는 `/opgl:verify`가 맡으므로 반복하지 않습니다.
 2. **규약 확인**: 코드 규약 문서는 프로젝트마다 이름이 다르므로 우선순위대로 탐색합니다 — `docs/CODING_CONVENTION.md`(하네스 표준: `/guideline-apply`·`/create-cpp-project` 생성명) → `docs/CODE_CONVENTIONS.md`(yirang-fs-queue) → `docs/code_convention.md`(CppToolkit). 추가로 `docs/module_usage_guide.md`, `CLAUDE.md`/`AGENTS.md`, `.clang-format`, `CMAKE_CXX_STANDARD`.
    - 혼합 프로젝트는 `docs/conventions/`의 언어별 규약과 변경 서비스의 지침도 읽습니다. `package.json`·lockfile·CI에서 TS/JS 서비스의 작업 디렉터리와 실제 검사 명령을 확인합니다. 설치된 버전의 프레임워크 문서와 자동 생성된 프로젝트 지침을 보존합니다.
    - 규약 문서가 없으면 사용자에게 **코드 규약 문서 작성**을 제안하고, 이번 리뷰는 주변 코드의 실제 관례를 기준으로 진행합니다.
@@ -58,7 +59,7 @@ ls docs/ CLAUDE.md AGENTS.md .clang-format vcpkg.json 2>/dev/null
 - 리뷰 모드와 정확한 diff 범위(`merge-base` 해시 또는 "미커밋 변경")
 - 대상 파일 목록
 - 규약 문서 경로와 언어 표준
-- 이번 변경의 **의도**(사용자 요청 내용 요약) — 과한 구현 판정의 기준이 됩니다
+- 이번 변경의 **의도**(사용자 요청 내용 요약. 목표 문서가 있으면 그 경로와 완료 조건·제외 범위·설계 결정) — 과한 구현 판정의 기준이 됩니다
 - "코드를 수정하지 말고 findings만 반환" 명시
 
 ---
@@ -83,7 +84,7 @@ main session이 직접 수행합니다.
 - 각 finding을 코드로 검증 → **반영 / 부분 반영 / 반박 / 보류** 판정
 - 반영은 지적 지점에 국한된 최소 수정
 - 반박은 근거를 명시(발생 경로 없음 / 규약에 없음 / 기존 문제 / 사실 오인 / 과한 구조 유발)
-- 보류 항목은 `docs/task_list.md`에 기록
+- 보류 항목은 `docs/task_list.md`에 기록. SDD를 적용한 프로젝트는 `docs/CONTEXT.md`의 Resources에 적힌 개선 작업 목록을 쓰고, 목록이 없거나 지난 기록으로만 남아 있으면 `docs/BACKLOG.md`에 OpenGoal 형식(`- [ ] YYYY-MM-DD <한 줄> (found during <goal-id>)`, 세 줄 이내)으로 기록
 - 수정으로 새 과잉을 만들지 않음
 
 ---
@@ -110,11 +111,9 @@ main session이 직접 수행합니다.
 
 ## Phase 5 — 문서 갱신 (해당 시)
 
-다음에 해당하면 `iso-doc-writer`를 호출합니다.
+변경 내용을 다루는 문서가 이미 있으면 main session이 해당 절만 갱신합니다. 서술은 코드에서 확인한 사실로 한정합니다.
 
-- 요구사항·인터페이스·아키텍처 변경 → SRS / SAD / RTM
-- 검증 절차 변경 → STP
-- 결함 수정 → SPR
+- 인터페이스·아키텍처·실행 방법 변경 → `README.md`와 관련 `docs/` 문서
 - 모듈 사용법 변경 → `module_usage_guide.md`, 해당 모듈 `README.md`
 
 문서 갱신이 필요 없으면 "필요 없음"으로 명시합니다(불필요한 문서 생성 금지).
@@ -131,7 +130,7 @@ PR 단위 (origin/main..HEAD, merge-base `abc1234`) — 8파일 +212/-45
 - 반영 5건 / 부분 반영 2건 / 반박 3건 / 보류 1건
 - 빌드: 성공 (`./build.sh`) · ctest 12/12
 - 포맷: clang-format 적용 3파일
-- 문서: docs/SAD.md §4.2 갱신
+- 문서: docs/module_usage_guide.md §4.2 갱신
 
 ## 반영한 항목
 | # | 위치 | 내용 | 수정 |
@@ -141,8 +140,8 @@ PR 단위 (origin/main..HEAD, merge-base `abc1234`) — 8파일 +212/-45
 | # | 지적 | 반박 근거 |
 |---|------|-----------|
 
-## 보류 → docs/task_list.md
-- T-00N ...
+## 보류 → <기록한 문서 경로>
+- ...
 
 ## 남은 위험
 - Windows/Linux 빌드 미검증

@@ -7,7 +7,6 @@ CppToolkit(C++23) 기반 C/C++ REST/서버 프로젝트 루트에 놓이는 Clau
 - 본 문서는 사용자 전역 지침(`global_guideline/CLAUDE.md`)을 상속하며, 상충 시 프로젝트 루트의 본 문서가 우선합니다.
 - 응답·문서는 한국어, 격식(존댓말)으로 작성하고 불필요한 서론/요약은 생략합니다.
 - 임의 커밋/PR 생성 금지: 사용자가 직접 수행합니다(단, 사용자 요청에 따른 커밋/PR은 유효).
-- 모든 프로젝트 분석은 ISO 기반 문서로 작성하고 적합성·추적성을 확보합니다(추적성은 0 티어).
 - 문서는 프로젝트 하위 `docs/` 폴더에 저장하며, `docs/` 경로는 `.gitignore`에 추가합니다.
 - 주석은 WHY가 비자명할 때만 답니다.
 - 추측 금지: 모르면 검색·확인 후 진행합니다. 지시가 불명확하면 되물어봅니다.
@@ -16,11 +15,11 @@ CppToolkit(C++23) 기반 C/C++ REST/서버 프로젝트 루트에 놓이는 Clau
 
 ## 이 템플릿 사용법
 
-1. `cpp_guideline/`의 `CODING_CONVENTION.md`(스타일·관용구)와 `ISO_DOCUMENTS_CONVENTION.md`(문서 규약), `.clang-format`을 프로젝트로 복사합니다: 규약 문서 2개는 `docs/`로, `.clang-format`은 프로젝트 루트로 둡니다.
+1. `cpp_guideline/`의 `CODING_CONVENTION.md`(스타일·관용구)와 `.clang-format`을 프로젝트로 복사합니다: 규약 문서는 `docs/`로, `.clang-format`은 프로젝트 루트로 둡니다.
 2. 본 `CLAUDE.md`를 프로젝트 루트로 복사합니다.
-3. 각 문서의 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{PROJECT_PREFIX}}`, `{{DESCRIPTION}}`, `{{MODULE_NAME}}`, `{{NAMESPACE}}`, `{{FRAMEWORKS}}`)를 프로젝트 값으로 채웁니다.
+3. 각 문서의 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{DESCRIPTION}}`, `{{MODULE_NAME}}`, `{{NAMESPACE}}`, `{{FRAMEWORKS}}`)를 프로젝트 값으로 채웁니다.
 4. 채운 뒤 실제 레이아웃·명령·기술 스택과 일치하는지 검증합니다(문서-코드 정합성).
-5. CppToolkit(또는 유사 툴킷)을 서브모듈로 사용하는 경우, 폴더명↔링크 타겟명↔네임스페이스 매핑과 모듈별 API 반환 타입 표를 담은 프로젝트별 `docs/module_usage_guide.md`(`{{PROJECT_PREFIX}}-USAGE-001`) 작성을 권장합니다. flat include·타겟명·반환 타입 불일치가 신규 코드의 가장 흔한 컴파일 실패 원인입니다.
+5. CppToolkit(또는 유사 툴킷)을 서브모듈로 사용하는 경우, 폴더명↔링크 타겟명↔네임스페이스 매핑과 모듈별 API 반환 타입 표를 담은 프로젝트별 `docs/module_usage_guide.md` 작성을 권장합니다. flat include·타겟명·반환 타입 불일치가 신규 코드의 가장 흔한 컴파일 실패 원인입니다.
 
 ## 프로젝트 개요
 
@@ -87,9 +86,7 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 | 라이브러리 사용법 샘플 추가 | `/create-sample-project` — 대상 모듈 질문(한 번에 하나) → `Samples/` 예제 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 |
 | 빌드 실패 원인 분석 | `cpp-build-verifier` — 표준 버전 부족 / 툴체인 미지원 / 링크 / vcpkg / 플랫폼으로 원인 분류 |
 | 툴킷·std·외부 API 사용법 확인 | `code-researcher` — 헤더·`Samples/`·공식 문서로 확정하고 출처를 남김(추측 금지 규칙의 실행 수단) |
-| ISO 문서 작성·갱신 | `iso-doc-writer` — 문서 주장을 코드에서 검증하고 `file:line` 근거를 남김 |
 | 보안 관점 리뷰 | `security-reviewer` — 시크릿·SQL/명령 문자열 조립·TLS 검증 비활성화·timeout 부재를 도달 경로 실측으로 지적 |
-| 코드 변경 후 문서 정합성 | `/doc-sync` — 갱신 대상 판정 → `iso-doc-writer` 갱신 → `doc-traceability-auditor` 독립 감사 |
 
 - 리뷰 계열 에이전트는 파일 수정 권한이 없습니다. 수정 판정은 main session이 `code-review-author` 지침에 따라 수행합니다.
 - 리뷰 기준의 1순위는 **이 프로젝트의 `docs/CODING_CONVENTION.md`** 입니다. 하네스의 C++ 체크리스트는 그 다음입니다. 규약이 없으면 하네스가 규약 문서 작성을 먼저 제안합니다.
@@ -110,10 +107,9 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 ├── .clang-format            # 포맷 설정 (cpp_guideline에서 복사)
 ├── CMakeLists.txt           # 루트: option() + add_subdirectory()로 모듈 등록
 ├── vcpkg.json               # vcpkg 매니페스트
-└── docs/                    # ISO 문서 + 규약 (.gitignore 대상)
-    ├── CODING_CONVENTION.md          # {{PROJECT_PREFIX}}-CONV-001
-    ├── ISO_DOCUMENTS_CONVENTION.md   # {{PROJECT_PREFIX}}-DOCS-001
-    └── module_usage_guide.md         # {{PROJECT_PREFIX}}-USAGE-001 (툴킷 사용 시 권장)
+└── docs/                    # 규약·사용 가이드 (.gitignore 대상)
+    ├── CODING_CONVENTION.md          # 코드 규약
+    └── module_usage_guide.md         # 모듈 사용법·링크 규약 (툴킷 사용 시 권장)
 ```
 
 ## 핵심 규약 요약
@@ -129,11 +125,9 @@ clang-format -i <file>                    # 포맷 정렬 (.clang-format 기준)
 - **상주 잡**: 잡 본문은 소유 클래스의 protected 멤버 함수로 두고, `start()`가 `[this]` 한 줄 위임 람다로 감싸 Job으로 push합니다(**Job 제목 = 잡 함수명**, 잡 수만큼 `LongTerm` 전용 워커). 반복은 두 방식 모두 정상 — consume/watcher는 `LongTerm` + `while`(종료는 `running_` 하강 → `notify_all` → `stop()` 순서), 주기 sweep은 자기 재등록(대기 → push 순서). 현행 ThreadPool의 `stop()`은 워커 목록을 스냅샷한 뒤 락을 놓고 조인하므로 재등록 push와 교착하지 않으며, **잡 본문에서 같은 풀의 `start()`/`stop()`/`remove_workers()`를 부를 때만 교착**합니다. 상세는 `docs/CODING_CONVENTION.md` §11.1·§11.2.
 - **포맷**: `.clang-format`(GNU 기반, Tab 들여쓰기 폭 4, `UseTab: Always`, 170 컬럼, Allman 중괄호, `PointerAlignment: Left`)에 위임. 커밋 전 `clang-format -i`.
 
-## ISO 문서
+## 문서
 
-- ISO 문서 규약은 `docs/ISO_DOCUMENTS_CONVENTION.md`를 참조합니다.
-- 필수 문서 세트: SRS(`{{PROJECT_PREFIX}}-SRS-001`, 29148), SAD(`{{PROJECT_PREFIX}}-SAD-001`, 42010), STP/STR(`{{PROJECT_PREFIX}}-STP-001`, 29119-3), RTM(`{{PROJECT_PREFIX}}-RTM-001`, 추적성).
-- feature 추가·bugfix 시 관련 SRS/SAD/STP/RTM을 함께 갱신하여 요구사항 → 설계 → 테스트 → 소스코드 양방향 추적성과 코드-문서 정합성을 유지합니다.
+- 모듈 사용법·인터페이스·실행 방법이 바뀌면 `docs/module_usage_guide.md`와 해당 `README.md`를 함께 갱신합니다.
 
 ## 가드레일
 

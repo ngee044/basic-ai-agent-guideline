@@ -678,7 +678,23 @@ async def ready(response: Response) -> dict[str, str]:
 
 ### 계약 (contract)
 
-- Pydantic 스키마를 서비스 간 계약으로 사용하고, FastAPI OpenAPI 스냅샷(ISO 문서 규약의 dump 스크립트 재사용)을 계약 정본으로 고정합니다.
+- Pydantic 스키마를 서비스 간 계약으로 사용하고, FastAPI OpenAPI 스냅샷을 계약 정본으로 고정합니다. 아래 스크립트로 추출(`uv run python -m scripts.dump_openapi`)해 버전 관리하고, CI에서 재생성 후 `git diff --exit-code`로 드리프트를 검출합니다.
+
+```python
+# scripts/dump_openapi.py
+import json
+from pathlib import Path
+
+from app.main import app
+
+OUTPUT = Path("api/openapi.json")
+OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+OUTPUT.write_text(
+    json.dumps(app.openapi(), ensure_ascii=False, indent=2),
+    encoding="utf-8",
+)
+```
+
 - consumer-driven contract test로 호환성을 검증합니다(예: `schemathesis`로 OpenAPI 기반 속성 테스트, `pact-python`으로 소비자 주도 계약 테스트 — 강제 아님).
 
 ### MSA 리뷰 체크리스트

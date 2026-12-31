@@ -7,7 +7,6 @@ Python REST API 프로젝트(FastAPI + Pydantic v2) 루트에 놓이는 Claude C
 - 본 문서는 사용자 전역 지침(`~/.claude/CLAUDE.md`)을 상속하며, 상충 시 프로젝트 루트의 본 문서가 우선합니다.
 - 응답·문서는 한국어, 격식(존댓말)으로 작성하고 불필요한 서론/요약은 생략합니다.
 - 임의 커밋/PR 생성 금지: 사용자가 직접 수행합니다(단, 사용자 요청에 따른 커밋/PR은 유효).
-- 모든 프로젝트 분석은 ISO 기반 문서로 작성하고 적합성·추적성을 확보합니다(추적성은 0 티어).
 - 문서는 프로젝트 하위 `docs/` 폴더에 저장하며, `docs/` 경로는 `.gitignore`에 추가합니다.
 - 주석은 WHY가 비자명할 때만 답니다.
 - 추측 금지: 모르면 검색·확인 후 진행합니다. 지시가 불명확하면 되물어봅니다.
@@ -16,7 +15,7 @@ Python REST API 프로젝트(FastAPI + Pydantic v2) 루트에 놓이는 Claude C
 
 ## 이 템플릿 사용법
 
-1. `CODING_CONVENTION.md`와 `ISO_DOCUMENTS_CONVENTION.md`를 프로젝트의 `docs/`로 복사합니다.
+1. `CODING_CONVENTION.md`를 프로젝트의 `docs/`로 복사합니다.
 2. 본 `CLAUDE.md`를 프로젝트 루트로 복사합니다.
 3. 각 문서의 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{DESCRIPTION}}`, `{{DB}}`)를 프로젝트 값으로 채웁니다.
 4. 채운 뒤 실제 레이아웃·명령·기술 스택과 일치하는지 검증합니다(문서-코드 정합성).
@@ -64,7 +63,7 @@ uv run mypy .                              # 타입 검사 (poetry: poetry run m
 │       ├── repositories/  # 데이터 접근 (Protocol + 구현)
 │       └── db/            # 세션·엔진·마이그레이션 연동
 ├── tests/             # unit / integration
-└── docs/              # ISO 문서 + 규약 (.gitignore 대상)
+└── docs/              # 규약 (.gitignore 대상)
 ```
 
 - 상세 레이아웃(`src` 레이아웃 채택 사유 포함)은 `docs/CODING_CONVENTION.md`를 참조합니다.
@@ -89,12 +88,11 @@ uv run mypy .                              # 타입 검사 (poetry: poetry run m
 - 서비스 간 동기 호출은 `httpx.AsyncClient`에 **timeout을 필수**로 설정합니다(async 규약 준수, `requests` 금지). 느슨한 결합·상태 전파가 중요하면 비동기 메시지(`{{BROKER}}`)를 선호합니다.
 - 관측성은 OpenTelemetry로 trace/correlation ID를 서비스 경계 너머로 전파하고, 로그에 `trace_id`를 포함합니다.
 - 각 서비스는 `/health`(liveness)·`/ready`(readiness)를 노출하고, `lifespan`으로 graceful startup/shutdown(진행 중 요청·메시지 처리 후 종료)을 구현합니다.
-- 라이브러리·코드 규약은 `docs/CODING_CONVENTION.md`의 "MSA 확장" 섹션, 문서화는 `docs/ISO_DOCUMENTS_CONVENTION.md`의 "MSA(다중 서비스) 문서화" 섹션을 참조합니다.
+- 라이브러리·코드 규약은 `docs/CODING_CONVENTION.md`의 "MSA 확장" 섹션을 참조합니다.
 
-## ISO 문서
+## 문서
 
-- ISO 문서 규약은 `docs/ISO_DOCUMENTS_CONVENTION.md`를 참조합니다.
-- feature/bugfix 등 변경 시 관련 요구사항·설계·API·추적성 문서를 갱신합니다.
+- 실행 방법·구성이 바뀌면 README를, 대외 API 계약이 바뀌면 OpenAPI 스냅샷(사용 시)을 함께 갱신합니다.
 
 ## 하네스 활용
 
@@ -107,10 +105,8 @@ uv run mypy .                              # 타입 검사 (poetry: poetry run m
 | 중복·구조 리뷰 | `structure-reviewer` | |
 | 데드 코드·미구현 탐지 | `dead-code-hunter` | 동적 임포트·엔트리포인트(`pyproject.toml`)·DI(`Depends`) 경유 참조를 반드시 확인 후 판정 |
 | 표준·외부 API 확인 | `code-researcher` | |
-| ISO 문서 작성·갱신 | `iso-doc-writer` | |
 | 검사 게이트 실행 | `python-check-verifier` | 러너(uv/poetry/.venv) 감지 → `ruff check` → `ruff format --check` → `mypy`(설정 시) → `pytest` 실행·에러 분류 |
 | 보안 관점 리뷰 | `security-reviewer` | 규약 §보안 기본 근거. 시크릿·SQL 조립·`shell=True`·인가 누락·timeout 부재를 도달 경로 실측으로 지적 |
-| 문서-코드 정합성 | `/doc-sync` | 갱신 판정 → `iso-doc-writer` → `doc-traceability-auditor` 독립 감사 |
 
 - `/cpp-project-init`, `cpp-build-verifier`는 **C++ 전용**입니다. Python 게이트는 `python-check-verifier`가 실행하며, `/code-review` Phase 4에서 언어에 따라 자동 선택됩니다.
 

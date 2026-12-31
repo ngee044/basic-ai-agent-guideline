@@ -1,6 +1,6 @@
 ---
 name: cpp-project-init
-description: 이미 clone된 빈 git 저장소에 C++ 프로젝트 골격을 생성한다. CppToolkit submodule 포함 여부를 물어(기본값 포함) CMake + vcpkg(~/vcpkg) 기반, win/mac/ubuntu 멀티플랫폼 프로젝트를 만든다. build.sh(루트), scripts/(부가 스크립트), docs/(ISO 문서·task list), README.md(mermaid), .clang-format, .gitignore(docs/·CLAUDE.md·.claude/·.codex/ 포함), .github/PULL_REQUEST_TEMPLATE.md를 생성하고 실제 빌드로 검증한다.
+description: 이미 clone된 빈 git 저장소에 C++ 프로젝트 골격을 생성한다. CppToolkit submodule 포함 여부를 물어(기본값 포함) CMake + vcpkg(~/vcpkg) 기반, win/mac/ubuntu 멀티플랫폼 프로젝트를 만든다. build.sh(루트), scripts/(부가 스크립트), docs/(컨셉·코드 규약), README.md(mermaid), .clang-format, .gitignore(docs/·CLAUDE.md·.claude/·.codex/ 포함), .github/PULL_REQUEST_TEMPLATE.md를 생성하고 실제 빌드로 검증한다.
 user-invocable: true
 ---
 
@@ -16,7 +16,6 @@ user-invocable: true
 |------|-----|-----|
 | `{{PROJECT_NAME}}` | 저장소 디렉터리명 | `MyGameServer` |
 | `{{PROJECT_NAME_UPPER}}` | UPPER_SNAKE_CASE 변환 | `MY_GAME_SERVER` |
-| `{{PROJECT_ABBR}}` | 프로젝트 약어(대문자 이니셜 또는 3~5자) — 문서 ID용 | `MGS` |
 | `{{VCPKG_BASELINE}}` | vcpkg builtin-baseline 커밋 해시 | `7066011e...` |
 | `{{USE_TOOLKIT}}` | CMake option 기본값 | `ON` / `OFF` |
 | `{{TOOLKIT_BLOCK}}` | CMakeLists 서브모듈 블록 | Phase 2 참조 |
@@ -25,7 +24,7 @@ user-invocable: true
 | `{{TODAY}}` | `date +%F` 결과 | `2026-07-27` |
 
 `{{TOOLKIT_CONVENTION_NOTE}}` 값:
-- 툴킷 포함 시: `> 본 규약은 CppToolkit 규약(`.CppToolkit/docs/code_convention.md`, CPPTK-CONV-001)을 상위 근거로 하며, 서브모듈 코드와 스타일을 일치시킨다.`
+- 툴킷 포함 시: `> 본 규약은 CppToolkit 규약(`.CppToolkit/docs/code_convention.md`)을 상위 근거로 하며, 서브모듈 코드와 스타일을 일치시킨다.`
 - 미포함 시: 빈 문자열
 
 커밋·푸시는 하지 않습니다(사용자가 직접 수행).
@@ -147,7 +146,7 @@ chmod +x build.sh
 
 주의:
 - `.gitignore`가 `docs/`를 무시하므로 `docs/` 문서는 **로컬 전용**입니다. 의도된 동작이며 보고에 명시합니다.
-- **ISO 문서(SRS/SAD/STP/RTM/SPR)는 이 시점에 만들지 않습니다.** 요구사항이 없는 상태의 빈 문서는 과한 산출물입니다. `docs/project_concept.md`에 컨셉만 기록하고, 요구사항이 정해지면 `iso-doc-writer`로 작성하도록 안내합니다.
+- `docs/`에는 위 두 문서만 만들고, 내용이 빈 문서를 미리 만들지 않습니다.
 - 이미 존재하는 파일은 덮어쓰지 않고 건너뛴 뒤 보고합니다.
 
 ### 3.1 컨셉 기록 (짧은 인터뷰)
@@ -196,7 +195,7 @@ chmod +x build.sh
 - Windows 빌드 스크립트는 `scripts/build.bat` 입니다(루트에는 build.sh만 둔다는 규칙에 따름).
 
 ## 다음 단계
-1. 요구사항이 정해지면 `/project-analysis` 또는 `iso-doc-writer`로 docs/ ISO 문서(SRS·SAD·STP·RTM) 작성
+1. `/sdd-apply`로 목표 기반 개발 절차 적용(선택)
 2. 코드 작성 후 `/code-review`
 3. 커밋·PR은 직접 수행 (`.github/PULL_REQUEST_TEMPLATE.md` 적용됨)
 ```

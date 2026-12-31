@@ -40,8 +40,8 @@
 | I-19 | 문자열 조립은 `std::format` (`+`·`sprintf` 금지) | CppToolkit 34파일, fs-queue 34파일, onnx 9, taskforge 6 |
 | I-20 | `.gitignore` 에 `docs/` — 문서는 로컬 전용 | taskforge `:13`, onnx `:16`, fs-queue `:64`, CppToolkit `:65` |
 | I-21 | `.gitignore` 에 `build/` | taskforge `:25`, onnx `:15`, fs-queue `:74`, CppToolkit `:33` |
-| I-22 | 문서 ID 체계 `<PREFIX>-<TYPE>-<3자리>` | `YTF-SRS-001`, `YONNX-SRS-001`, `YMQ-SRS-001`, `CPPTK-CONV-001` |
-| I-23 | 문서 상단 `\| 항목 \| 내용 \|` 2열 메타 표 + 그 뒤 `>` 인용 블록 | fs-queue `docs/SRS.md:1-16`, CppToolkit `docs/code_convention.md:3-11` |
+| I-22 | (폐지) 문서 ID 체계 `<PREFIX>-<TYPE>-<3자리>` | 4개 전부에서 확인했으나 **채택하지 않음**. ISO 문서 방식과 함께 폐지함(2026-12-31 사용자 결정). 문서는 파일 경로로 가리킴 |
+| I-23 | 문서 상단 `\| 항목 \| 내용 \|` 2열 메타 표 + 그 뒤 `>` 인용 블록 | CppToolkit `docs/code_convention.md:3-11` |
 | I-24 | CMake 명령어 전부 소문자, `endif()`/`endforeach()` 인자 비움 | 4개 전 CMakeLists |
 | I-25 | `install()`/`export()`/`*Config.cmake` 0건 (소스 소비 전제) | 4개 grep 0 |
 | I-26 | 리소스는 `add_custom_command(TARGET ... POST_BUILD ... copy_if_different)` 로 출력 디렉터리에 동기화 | taskforge `Main/CMakeLists.txt:33-40`, onnx `:36-47`, fs-queue `MainMQ/:48-55` (CppToolkit은 리소스 없음) |
@@ -77,7 +77,7 @@
 | D-22 | `vcpkg_installed` 위치 | `build/` 하위(3개) / 소스 루트 재사용(CppToolkit) | **`build/vcpkg_installed`(기본값)** | 3/4. CppToolkit 방식은 `build.sh` 가 매번 `rm -rf build` 하는 전제에서만 필요하고, 채택한 `build.sh` 는 `-c` 만 삭제 |
 | D-23 | 네임스페이스 | PascalCase 모듈 네임스페이스(CppToolkit 8/8, onnx) / 전역(fs-queue, taskforge) | **PascalCase 필수** | 전역을 택한 두 곳에서 결함 관측(fs-queue `MainMQ/Configurations.h:13` 헤더 내 `using namespace`, 같은 파일 30-60행 들여쓰기 붕괴). 서브모듈 소비 시 심볼 충돌 방지 근거도 있음 |
 | D-24 | 규약 문서 파일명 | 4개가 전부 다름(`CODING_CONVENTION.md` / `CODE_CONVENTIONS.md` / `code_convention.md` / `conventions/CPP_CODING_CONVENTION.md`) | **`docs/CODING_CONVENTION.md`** | 근거가 갈리므로 하네스 내부 일관성으로 판정: `cpp_guideline/CODING_CONVENTION.md` 와 `/guideline-apply` 가 쓰는 이름에 맞춤 |
-| D-25 | ISO 문서 초기 생성 | 3/4 가 SRS/SAD/STP/RTM 보유 | **초기 생성하지 않음** | 요구사항 없는 빈 ISO 문서는 추적성을 만들지 못함. 전역 지침 및 `/cpp-project-init` 판단 계승 |
+| D-25 | ISO 문서 | 3/4 가 SRS/SAD/STP/RTM 보유 | **채택하지 않음** | 하네스에서 ISO 문서 기반 개발 방식을 폐지함(2026-12-30 사용자 결정) |
 | D-26 | README 다이어그램 | mermaid(taskforge 2블록, fs-queue 6블록) / ASCII·없음(onnx, CppToolkit) | **`app` 아키타입만 mermaid**, 나머지는 트리 | 2/4. 라이브러리형은 실제로 그림을 쓰지 않음 |
 | D-27 | `AGENTS.md` | 있음(fs-queue 152줄, CppToolkit 35줄) / 없음(2개) | **옵션(기본 미생성)** | 2/4이며 둘 다 `CLAUDE.md` 와 빌드·스타일 절이 중복. CppToolkit은 수치까지 어긋남(`AGENTS.md:19` "C++20" vs 실제 23) |
 | D-28 | CI 워크플로 | `gates.yml`(taskforge, **미커밋**) / 없음(3개) | **옵션(기본 미생성)** | 1/4이며 `git ls-files .github` 0건 |

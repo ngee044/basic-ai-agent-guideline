@@ -12,7 +12,7 @@ user-invocable: true
 
 | 추출 원본 | 최종 커밋 | 이 스킬이 가져온 것 |
 |-----------|-----------|---------------------|
-| `~/yirang-fs-queue` | 2026-08-05 | 루트/하위 CMake 골격, `build.sh`·`test.sh` 체계, `Tests/` foreach 등록, POST_BUILD 리소스 복사, Docker 4스테이지, ISO 문서 ID 체계 |
+| `~/yirang-fs-queue` | 2026-08-05 | 루트/하위 CMake 골격, `build.sh`·`test.sh` 체계, `Tests/` foreach 등록, POST_BUILD 리소스 복사, Docker 4스테이지 |
 | `~/CppToolkit` (메인 포트폴리오) | 2026-08-03 | 모듈 CMakeLists 고정 템플릿, `.clang-format` 전문, `custom-triplets` + SDKROOT 릴레이, vcpkg opt-in feature, C++ 관용구 |
 | `~/yirang-taskforge` | 2026-07-28 | submodule 캐시 변수 선점 패턴, vcpkg 3단 탐색, `$<TARGET_FILE_DIR:>` 자산 복사, CI 게이트 |
 | `~/yirang-onnx` | 2026-07-21 | `CMakePresets.json` / `CMakeUserPresets.json` 역할 분리, 라이브러리+CLI 분리 |
@@ -108,7 +108,6 @@ user-invocable: true
 | `{{PROJECT_NAME_UPPER}}` | 모듈·기능 옵션 접두사 | `basename "$PWD" \| tr 'a-z-' 'A-Z_'` | `YIRANG_TASKFORGE` |
 | `{{PROJECT_TITLE}}` | 사람이 읽는 제목 | 인터뷰(없으면 `{{PROJECT_NAME}}`) | `Yi-Rang TaskForge` |
 | `{{PROJECT_SUMMARY}}` | 한 줄 설명 | 인터뷰(없으면 `TBD`) | `요청을 큐에 넣고 워커에서 실행합니다.` |
-| `{{PROJECT_ABBR}}` | 문서 ID 접두(대문자 3~5자) | 하이픈/CamelCase 분절 이니셜. 3자 미만이면 첫 단어 전체 대문자. **사용자 확인** | `YTF` |
 | `{{ARCHETYPE}}` | `app` / `modular-app` / `library` | Phase 1 질문 | `modular-app` |
 | `{{MAIN_DIR}}` | 실행 파일 디렉터리명 | 기본 `Main` | `MainMQ` |
 | `{{MAIN_TARGET}}` | 실행 파일 타겟명(PascalCase) | 인터뷰. 디렉터리명과 달라도 됨 | `TaskForgeWorker` |
@@ -149,7 +148,7 @@ user-invocable: true
 | `{{VCPKG_BASELINE}}` | manifest baseline | 툴킷 포함 시 `.CppToolkit/vcpkg.json` 값, 미포함 시 `git -C ~/vcpkg rev-parse HEAD` |
 | `{{VCPKG_DEPS}}` | `dependencies` 배열 본문(스페이스 8칸 들여쓰기, 쉼표 구분) | Phase 1 인프라 응답 + 툴킷 사용 모듈의 전이 의존 |
 | `{{TOOLKIT_NOTE}}` | 문서용 한 줄 | `submodule 포함 (.CppToolkit, 사용 모듈: Utilities/Thread)` 또는 `사용하지 않음` |
-| `{{TOOLKIT_CONVENTION_NOTE}}` | 규약 문서 상단 인용 | 툴킷 포함 시 `> 본 규약은 CppToolkit 규약(.CppToolkit/docs/code_convention.md, CPPTK-CONV-001)을 상위 근거로 하며, 서브모듈 코드와 스타일을 일치시킨다.` / 미포함 시 빈 문자열 |
+| `{{TOOLKIT_CONVENTION_NOTE}}` | 규약 문서 상단 인용 | 툴킷 포함 시 `> 본 규약은 CppToolkit 규약(.CppToolkit/docs/code_convention.md)을 상위 근거로 하며, 서브모듈 코드와 스타일을 일치시킨다.` / 미포함 시 빈 문자열 |
 | `{{INFRA_NOTE}}` | 사용 인프라 | `없음` 또는 `Redis, PostgreSQL` |
 | `{{TREE_BLOCK}}` | 디렉터리 트리 코드블록 본문 | 실제 생성한 트리 |
 | `{{MERMAID_COMPONENTS}}` | README mermaid `flowchart LR` 본문(스페이스 4칸 들여쓰기) | 컴포넌트 의존 관계. **`app` 아키타입만** 넣고 `library`·`modular-app`은 트리만 둡니다(실측: 서비스형만 mermaid를 실제로 씀) |
@@ -337,7 +336,7 @@ chmod +x build.sh
 주의:
 
 - `.gitignore`가 `docs/`·`CLAUDE.md`·`AGENTS.md`를 무시하므로 이 문서들은 **로컬 전용**입니다. `docs/`는 4개 프로젝트 전부, `CLAUDE.md`는 3/4가 이 방식입니다(CppToolkit만 추적). 의도된 동작이므로 보고에 명시합니다. AI 도구용 `.*ignore`에는 이 항목들을 **넣지 않습니다** — 에이전트는 문서를 읽어야 하기 때문입니다(실측: `yirang-fs-queue/.claudeignore`).
-- **ISO 문서(SRS/SAD/STP/RTM)는 이 시점에 만들지 않습니다.** 요구사항 없는 빈 문서는 과한 산출물입니다. `docs/project_concept.md`에 컨셉만 적고, 요구사항이 정해지면 `iso-doc-writer`로 작성하도록 안내합니다.
+- 위 표에 없는 문서를 빈 상태로 미리 만들지 않습니다.
 - CMake 파일 들여쓰기는 **탭**입니다(4개 프로젝트의 지배 패턴이자 `.CppToolkit/docs/module_usage_guide.md:145-152` 템플릿 원문). 셸 스크립트는 스페이스 4칸, YAML은 스페이스 2칸입니다. 템플릿에 이미 반영되어 있으니 다시 정렬하지 마십시오.
 
 ---
@@ -393,7 +392,7 @@ cd build && ctest --output-on-failure --no-tests=error
 - 구조 명칭은 Modular Architecture / Component-Based Architecture 입니다(docs/ARCHITECTURE_STYLE.md).
 
 ## 다음 단계
-1. 요구사항이 정해지면 `iso-doc-writer` 또는 `/project-analysis`로 docs/ ISO 문서(SRS·SAD·STP·RTM) 작성
+1. `/sdd-apply`로 목표 기반 개발 절차 적용(선택)
 2. 코드 작성 후 `/code-review`
 3. 커밋·PR은 직접 수행 (`.github/PULL_REQUEST_TEMPLATE.md` 적용됨)
 ```
