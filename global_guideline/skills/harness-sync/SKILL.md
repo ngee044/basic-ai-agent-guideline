@@ -6,30 +6,33 @@ user-invocable: true
 
 # Codex·Claude 공통 하네스 동기화
 
-관리 원본은 사용자 지정 저장소, 현재 Workspace의 `global_guideline/`, `~/basic-ai-agent-guideline/global_guideline/` 순으로 찾습니다. 전역 정책·에이전트·스킬은 한 원본에서 관리하고 `scripts/sync_harness.py`로 양쪽 설치본을 생성합니다. 원본이 없으면 위치를 확인하며 설치본을 임의의 새 원본으로 삼지 않습니다.
+관리 원본은 사용자 지정 저장소, 현재 Workspace의 `global_guideline/`, 설치할 때 기록된 위치(`~/.claude/harness-manifest.json`의 `source`) 순으로 찾습니다. 전역 정책·에이전트·스킬은 한 원본에서 관리하고 `scripts/sync_harness.py`로 양쪽 설치본을 생성합니다. 원본이 없으면 위치를 확인하며 설치본을 임의의 새 원본으로 삼지 않습니다.
 
 ## 1. 비교와 범위 확인
 
 원본의 `CLAUDE.md`, `HARNESS.md`, `agents/`, `skills/`와 기존 미커밋 변경을 확인합니다. 설치본의 목록과 아래 기본 비교 결과를 검토합니다.
 
 ```bash
-python3 ~/basic-ai-agent-guideline/global_guideline/scripts/sync_harness.py
+# 설치할 때 기록된 원본. 앞 순위의 원본이 있으면 SOURCE에 그 global_guideline 경로를 넣음
+SOURCE=$(python3 -c 'import json, pathlib; print(json.loads((pathlib.Path.home() / ".claude/harness-manifest.json").read_text(encoding="utf-8"))["source"])')
+python3 "$SOURCE/scripts/sync_harness.py"
 ```
 
-기본 실행은 파일을 쓰지 않으며 차이가 있으면 종료 코드 1, 없으면 0입니다. 다른 원본은 `--source /실제/경로/global_guideline`, 격리 검증 대상은 `--home /임시/홈`으로 지정합니다.
+기본 실행은 파일을 쓰지 않으며 차이가 있으면 종료 코드 1, 없으면 0입니다. 격리 검증 대상은 `--home /임시/홈`으로 지정합니다.
 
 - Claude는 원본 Markdown을 사용합니다. Codex는 호출·실행 경로·도구 표현을 변환하고 역할을 TOML로 생성합니다. 스킬의 템플릿·참고자료·스크립트 바이트는 보존합니다.
 - 기존 배포 manifest의 SHA-256과 설치 파일을 대조합니다. mtime으로 수정 주체를 추정하지 않습니다. 로컬 변경·관리 이력이 없는 기존 파일은 충돌로 보고합니다.
+- 설치 범위는 `--profile`로 정하고 manifest에 기록합니다. 지정하지 않으면 지난번 범위를 그대로 씁니다. `full`은 전체, `skills`는 전역 지침(`CLAUDE.md`·`AGENTS.md`)을 뺀 전체, `sdd`는 SDD에 필요한 스킬 3개·역할 11개·`HARNESS.md`입니다. 범위를 바꾸는 것은 사용자가 요청할 때만 하며, 좁히면 범위 밖에 이미 설치된 파일은 남지만 더 이상 갱신하지 않습니다.
 - 설치본에만 있는 추가 파일은 유지합니다. 파일 삭제·원본으로 회수는 별도 요청 범위에서 판단합니다. 설정·인증·세션 이력·제품 기본/플러그인 스킬은 대상이 아닙니다.
 - 프로젝트 지침 갱신 시 해당 `AGENTS.md`/`CLAUDE.md`의 공통 정본·규약·완료 게이트를 함께 확인합니다. fallback이 두 파일을 자동 병합한다고 가정하지 않습니다.
 
 ## 2. 백업과 반영
 
 ```bash
-python3 ~/basic-ai-agent-guideline/global_guideline/scripts/sync_harness.py --apply
+python3 "$SOURCE/scripts/sync_harness.py" --apply      # SOURCE는 1절에서 확인한 경로
 ```
 
-충돌은 전체 쓰기 전에 확인합니다. 검토된 로컬 변경의 덮어쓰기가 현재 사용자 요청에 포함되면 `--accept-existing`을 추가할 수 있습니다. 미검토 변경에는 사용하지 않습니다. 기존 사용자 승인이 유효하면 다시 승인받지 않습니다.
+충돌은 전체 쓰기 전에 확인합니다. 검토된 로컬 변경의 덮어쓰기가 현재 사용자 요청에 포함되면 `--accept-existing`을 추가할 수 있습니다. 미검토 변경에는 사용하지 않습니다. 사용자가 직접 쓴 전역 지침이 충돌하면 덮어쓰지 말고 `--profile skills`를 제안합니다. 기존 사용자 승인이 유효하면 다시 승인받지 않습니다.
 
 변경 파일과 기존 manifest는 대상 홈의 `.codex/backups/harness-sync-<timestamp>/`에 백업됩니다. 백업 경로를 최종 보고합니다. 양쪽 `harness-manifest.json`에는 다음 배포 비교용 내용 해시를 기록합니다. 실행 실패 시 부분 반영 가능성을 확인하고 백업을 기준으로 조치합니다.
 

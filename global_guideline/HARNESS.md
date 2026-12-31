@@ -15,6 +15,16 @@ python3 global_guideline/scripts/sync_harness.py
 python3 global_guideline/scripts/sync_harness.py --apply
 ```
 
+`--profile`로 설치 범위를 정합니다. 고른 범위는 manifest에 기록되어 다음 실행에도 적용됩니다. 범위를 좁히면 그 밖의 설치된 파일은 지워지지 않지만 더 이상 갱신되지도 않습니다.
+
+| 범위 | 설치하는 것 | 쓰는 경우 |
+|---|---|---|
+| `full` (기본) | 전체 | 전역 지침까지 이 저장소의 것을 쓸 때 |
+| `skills` | 전역 지침(`CLAUDE.md`·`AGENTS.md`)을 뺀 전체 | 자신의 전역 지침을 유지할 때 |
+| `sdd` | `sdd-apply`·`code-review`·`harness-sync`, 에이전트 11개, `HARNESS.md` | SDD 절차만 쓸 때 |
+
+SDD 명령(`/opgl:*`)은 외부 도구 OpenGoal이 제공하며 `skills/sdd-apply/scripts/install_opengoal.py`로 따로 설치합니다(§2.9). 스크립트는 Python 3.9 이상에서 실행합니다.
+
 기존 로컬 변경은 내용 해시로 감지하고 쓰기 전에 충돌로 보고합니다. 검토된 덮어쓰기가 사용자 요청에 포함될 때만 `--accept-existing`을 추가합니다. 덮어쓰기 전 `.codex/backups/harness-sync-<timestamp>/`에 백업합니다. 설정·인증·이력·플러그인과 설치본에만 있는 파일은 보존합니다.
 
 | 구성 | Codex | Claude Code |
@@ -39,7 +49,7 @@ python3 global_guideline/scripts/sync_harness.py --apply
 | `create-cpp-project` | `/create-cpp-project` | 실측 규약 기반 C++ 프로젝트 생성. 아키타입(app/modular-app/library) 선택 + 모듈 분리 + `…Lib` 테스트 분리 + `test.sh`/docker/CI 선택 | 신규 파일 생성 |
 | `create-sample-project` | `/create-sample-project` | 라이브러리 사용법 안내용 샘플을 `Samples/<이름>/`에 **하나** 생성 → 빌드·실행 검증 → `/code-review` → 사용자 최종 결정 | 신규 파일 생성 (`Samples/CMakeLists.txt`는 등록 블록 추가만) |
 | `guideline-apply` | `/guideline-apply` | 대상 프로젝트에 언어별 가이드라인 배치 + 플레이스홀더 치환·검증 | 신규 파일 생성 (기존 파일 덮어쓰기 금지) |
-| `sdd-apply` | `/sdd-apply` | 대상 프로젝트에 OpenGoal 기반 SDD 개발 절차 적용·점검 | **안 함** (`docs/` 신규 문서, 진입 지침·`.gitignore` 추가만) |
+| `sdd-apply` | `/sdd-apply` | 대상 프로젝트에 OpenGoal 기반 SDD 개발 절차 적용·점검 | **안 함** (`docs/` 신규 문서, 진입 지침·`.gitignore` 추가. 승인받으면 OpenGoal 설치) |
 | `msa-contract-check` | `/msa-contract-check` | 서비스 간 계약(proto/OpenAPI/이벤트)의 하위호환 파괴 검사 + consumer 영향 실측 | **안 함** |
 | `harness-sync` | `/harness-sync` / `$harness-sync` | 공통 원본 → Codex·Claude 생성·비교·백업·배포·정합성 검사 | 하네스 파일 갱신 |
 
@@ -135,13 +145,15 @@ provider·consumer 경로와 계약 파일을 받아 `buf breaking`(proto)·`oas
 
 ### 2.8 `/harness-sync`
 
-공통 원본에서 Codex·Claude 파일을 생성하여 비교·백업·배포합니다. 이전 배포 해시와 실제 내용을 비교하고 로컬 변경은 검토된 범위에서만 반영합니다. 설치본에만 있는 파일은 유지합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
+공통 원본에서 Codex·Claude 파일을 생성하여 비교·백업·배포합니다. 이전 배포 해시와 실제 내용을 비교하고 로컬 변경은 검토된 범위에서만 반영합니다. 설치본에만 있는 파일은 유지합니다. 원본 위치와 설치 범위는 manifest에 기록된 값을 사용합니다. 동기화 후 파일명 = frontmatter `name`, 리뷰 계열 Edit/Write 부재, 문서의 개수 표기를 정합성 검사합니다. `~/.claude/`의 하네스 외 파일은 건드리지 않습니다.
 
 ### 2.9 `/sdd-apply`
 
-코드를 쓰기 전에 목표와 설계를 문서로 확정하고, 끝난 목표의 기록을 다음 목표의 입력으로 쓰는 개발 방식을 프로젝트마다 적용합니다. 목표 문서의 생성·이동은 외부 도구 [OpenGoal](https://github.com/opellen/opengoal)(`/opgl:*`)이 맡고, 이 스킬은 그 명령이 따를 프로젝트 규칙을 배치합니다. OpenGoal이 없으면 설치 명령만 안내하고 중단합니다.
+코드를 쓰기 전에 목표와 설계를 문서로 확정하고, 끝난 목표의 기록을 다음 목표의 입력으로 쓰는 개발 방식을 프로젝트마다 적용합니다. 목표 문서의 생성·이동은 외부 도구 [OpenGoal](https://github.com/opellen/opengoal)(`/opgl:*`)이 맡고, 이 스킬은 그 명령이 따를 프로젝트 규칙을 배치합니다. OpenGoal이 없으면 사용자가 승인한 뒤 설치 스크립트를 실행합니다.
 
 - **산출물**: `docs/CONTEXT.md`(무엇을 언제 읽는지), `docs/sdd-workflow.md`(작업 순서·검토·검증·보관·지식 규칙), `CLAUDE.md`·`AGENTS.md`의 안내 절, 필요한 `.gitignore` 줄. 기존 파일은 덮어쓰지 않습니다. 문서 폴더가 `docs/`가 아닌 프로젝트는 지원하지 않습니다.
+- **OpenGoal 설치**: `scripts/install_opengoal.py`가 빠진 제품에만 1.2.0을 설치합니다. 기본 실행은 상태 확인이며 `--apply`일 때만 외부 패키지를 내려받습니다. `--root <프로젝트>`를 지정하면 프로젝트 안에 설치되어 커밋으로 팀원에게 전달할 수 있습니다. 버전이 다르거나 일부만 설치된 제품은 바꾸지 않고 보고합니다.
+- **팀원 안내**: 공유 방식의 `sdd-workflow.md`에 있는 '준비' 절이 필요한 도구와 설치 명령을 알려 줍니다.
 - **문서 Git 정책에 따라 두 방식으로 나뉩니다.** `docs/`를 추적하면 **공유**(보관 기록을 PR에 포함하고 코드에서 `goal <id>, DESIGN D2`로 인용, 진행 중인 문서만 제외), 제외하면 **로컬**(인용 금지, 필요한 이유는 주석과 PR에 직접 기록)입니다. 추적 상태는 바꾸지 않습니다.
 - **기존 하네스와의 순서**: `/opgl:verify`(작업한 세션, 문서와 코드 대조) → 새 세션의 `/code-review`(코드 결함·규약) → `/opgl:goal archive`.
 - **목록 구분**: `docs/task_list.md`는 `/project-analysis`·`/code-review`의 개선 목록, `docs/BACKLOG.md`는 목표 진행 중 발견한 범위 밖 항목입니다. 프로젝트가 개선 목록을 두지 않거나 지난 기록으로만 남겼으면 `/code-review`의 보류 항목도 `docs/BACKLOG.md`에 적습니다.
@@ -349,3 +361,28 @@ OpenGoal 1.2.0 기반 SDD 개발 절차를 프로젝트마다 적용하는 스�
 - 실행할 때 생기는 `__pycache__/`를 Git 추적에서 제외했습니다.
 
 검증(macOS arm64, Python 3.14.11): 동기화 회귀 테스트 3건 통과, 격리 홈과 실제 홈에 164파일 배포 후 재비교 변경 0, 작성에 참여하지 않은 에이전트의 전체 변경 리뷰 1회와 지적 반영을 확인했습니다. 고친 스킬 5개의 실제 실행과 새 세션에서의 동작은 미검증입니다.
+
+## 13. 2026-12-31 다른 사용자의 설치와 SDD 규칙 보완
+
+저장소를 클론한 다른 사용자가 자기 PC와 프로젝트에 SDD를 적용할 수 있도록 아래를 보완했습니다.
+
+- `sync_harness.py`: 설치 범위(`--profile`)를 추가했습니다. 읽고 쓰는 인코딩을 UTF-8로 고정하고, manifest에 원본 위치와 범위를 기록합니다. 저장소를 옮긴 뒤 `--apply`를 실행하면 기록된 위치도 바뀝니다.
+- `skills/sdd-apply/scripts/install_opengoal.py`: OpenGoal 설치 스크립트를 추가했습니다. `--force`를 쓰지 않습니다. OpenGoal 1.2.0은 이미 설치된 곳에 `init --force`를 실행하면 Codex용 `opengoal-*/agents/openai.yaml` 3개를 지웁니다(임시 폴더에서 재현).
+- 고정 경로: `/harness-sync`와 `/guideline-apply`가 저장소를 `~/basic-ai-agent-guideline`에서 찾던 것을 manifest의 `source`로 바꿨습니다.
+- `.gitattributes`: Windows에서 체크아웃해도 줄바꿈을 LF로 유지합니다. CRLF로 바뀌면 `/sdd-apply`의 템플릿 치환과 셸 스크립트가 동작하지 않기 때문입니다. 배치 파일 템플릿(`*.bat.tmpl`)은 이전처럼 Git 설정을 따릅니다.
+- `README.md`: 'SDD 빠른 시작'을 추가했습니다.
+- `sdd-workflow.md` 템플릿: '준비' 절, 이슈 연결, 보관 기록의 확정 시점, `CONTEXT.md` 최신화, 절차 노트 양식을 추가했습니다. 이미 적용한 프로젝트의 사본은 자동으로 바뀌지 않습니다.
+
+**검증됨 (macOS arm64, Python 3.9.6과 3.14.11, Node 26.15.1)**
+
+- 자동 테스트 12건 통과. 추가한 테스트가 이전 스크립트에서 실패하는 것도 확인.
+- 작업 트리를 다른 위치(한글 경로 포함)에 복사하고 임시 홈에서 README의 설치 순서를 실행: 이미 있던 `CLAUDE.md`를 유지한 채 스킬 3개·에이전트 11개와 OpenGoal 1.2.0 설치. EUC-KR과 ISO8859-1 로케일에서도 UTF-8과 같은 파일이 설치됨.
+- 스킬 문서의 배치 명령을 bash와 zsh에서 공유·로컬 방식으로 실행: 남은 분기 표시 없음. 공유 방식에만 '준비' 절이 들어감.
+- 프로젝트에 OpenGoal을 설치해 커밋한 뒤 클론하면 두 제품의 명령이 함께 전달됨.
+- 작성에 참여하지 않은 에이전트의 전체 변경 리뷰와 재검토, 지적 반영. 실제 홈에 166파일 배포 후 재비교 변경 0.
+
+**미검증**
+
+- 새 세션에서 `/sdd-apply`·`/harness-sync`·`/guideline-apply`를 끝까지 실행하는 일. 문서의 명령만 따로 실행했습니다.
+- 새 규칙으로 목표 하나를 보관까지 진행하는 일. OpenGoal 명령 문서와 대조만 했습니다.
+- Windows와 Linux에서의 설치.

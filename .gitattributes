@@ -1,0 +1,4 @@
+# Shell scripts and byte-copied templates break when a Windows checkout converts them to CRLF.
+* text=auto eol=lf
+# Batch files keep following the core.autocrlf setting.
+*.bat.tmpl text !eol

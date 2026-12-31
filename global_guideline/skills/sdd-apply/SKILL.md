@@ -10,7 +10,7 @@ user-invocable: true
 
 | 구성 | 담당 | 이 스킬이 하는 일 |
 |------|------|-------------------|
-| 목표·설계·계획 문서의 생성과 이동 | OpenGoal(`/opgl:*`) | 설치 여부만 확인 |
+| 목표·설계·계획 문서의 생성과 이동 | OpenGoal(`/opgl:*`) | 설치 여부를 확인하고, 없으면 승인받아 설치 |
 | 프로젝트 맥락 | `docs/CONTEXT.md` | 생성 또는 보완 제안 |
 | 작업 순서·검토·검증·보관·지식 규칙 | `docs/sdd-workflow.md` | 생성 |
 | 세션 시작 시 읽게 하는 연결 | `CLAUDE.md`·`AGENTS.md` | 안내 절 추가 |
@@ -42,7 +42,8 @@ ls CLAUDE.md AGENTS.md 2>/dev/null
 
 | 상황 | 처리 |
 |------|------|
-| 현재 사용 중인 제품에 OpenGoal이 없음 | 아래 설치 명령을 안내하고 중단. 외부 패키지이므로 대신 실행하지 않음 |
+| 현재 사용 중인 제품에 OpenGoal이 없음 | 아래 스크립트로 설치. 외부 패키지를 내려받아 실행하므로 설치 위치를 알리고 사용자가 승인한 뒤에만 `--apply`를 붙임. 승인하지 않으면 중단 |
+| OpenGoal이 1.2.0이 아님 | 바꾸지 않고 보고. `context` 명령의 Skeleton 제목과 템플릿을 대조한 뒤 계속 진행 |
 | `docs/CONTEXT.md`나 `docs/sdd-workflow.md`가 이미 있음 | 덮어쓰지 않음. Phase 3이 출력하는 diff에서 빠진 절과 달라진 규칙만 제안 |
 | `GOAL.md`·`DESIGN.md`·`CHECKPOINT.md`에 front matter `id`·`goal-id`가 없거나, `PLAN.md`가 목표와 무관한 기존 문서임 | OpenGoal이 현재 목표의 문서로 오인해 덮어쓰거나 보관 폴더로 옮김. 이름 변경과 링크 수정을 사용자에게 확인하기 전에는 진행하지 않음 |
 | `ROADMAP.md`에 front matter `id`가 없음 | OpenGoal 문서가 아닐 수 있음. 보관할 때 마일스톤 상태가 바뀔 수 있으므로 내용을 확인하고, 다른 용도이면 이름 변경을 제안 |
@@ -51,9 +52,14 @@ ls CLAUDE.md AGENTS.md 2>/dev/null
 | 문서 폴더가 `docs/`가 아님 | 지원하지 않음. 홈에 설치된 명령과 이 템플릿이 `docs/`로 고정되어 있으므로 보고하고 중단 |
 
 ```bash
-npx @opellen/opengoal init --root ~ --tools claude,codex   # 모든 프로젝트에서 사용
-npx @opellen/opengoal init --tools claude,codex            # 현재 프로젝트에만 설치
+INSTALL=~/.claude/skills/sdd-apply/scripts/install_opengoal.py
+python3 $INSTALL                      # 홈의 설치 상태만 확인
+python3 $INSTALL --apply              # 홈에 설치. 모든 프로젝트에서 사용
+python3 $INSTALL --root . --apply     # 현재 프로젝트에 설치. 커밋하면 팀원도 명령을 받음
+# 한 제품에만 설치하려면 --tools claude 또는 --tools codex
 ```
+
+프로젝트에 설치하는 것은 사용자가 원할 때만 합니다. `.gitignore`가 `.claude/`나 `.codex/`를 제외하면 팀원에게 전달되지 않으므로 함께 보고합니다.
 
 ---
 
@@ -76,8 +82,8 @@ git log --format='%an' | sort -u | wc -l           # 참여 인원 참고
 | 두 경로 모두 추적되고, `docs/`에 추적 중인 문서가 있음 | **공유(shared)** | 보관 기록·CONTEXT·절차를 커밋 대상으로 두고, 진행 중인 개인 문서만 `.gitignore`에 추가 |
 | 두 경로 모두 제외됨 | **로컬(local)** | `.gitignore`를 바꾸지 않음. 코드에서 목표 ID를 인용하는 규칙과 보관 기록을 PR에 넣는 규칙을 뺌 |
 | 두 경로의 결과가 다름 | 질문 | 일부 문서만 제외하는 규칙이 있음. 어느 방식으로 할지와 `.gitignore`에서 고칠 줄을 함께 제시 |
-| 두 경로 모두 추적되지만, 추적 중인 문서가 없음 | 질문 | 전역 지침의 기본은 로컬(`docs/` 제외 추가). 여러 사람이 개발하는 저장소이면 공유를 권장 |
-| Git 저장소가 아님 | **로컬(local)** | `.gitignore` 작업 생략. `sdd-workflow.md` 8절의 로컬 안내를 "이 프로젝트는 Git을 쓰지 않으므로 기록은 이 폴더에만 남습니다." 한 문장으로 바꿈 |
+| 두 경로 모두 추적되지만, 추적 중인 문서가 없음 | 질문 | 전역 지침에 기본값이 있으면 먼저 제시(공통 하네스의 전역 지침은 로컬, `docs/` 제외 추가). 여러 사람이 개발하는 저장소이면 공유를 권장 |
+| Git 저장소가 아님 | **로컬(local)** | `.gitignore` 작업 생략. `sdd-workflow.md` 8절의 로컬 안내를 "이 프로젝트는 Git을 쓰지 않으므로 기록은 이 폴더에만 남습니다." 한 문장으로 바꾸고, 같은 절의 '확정 시점' 항목 전체는 "보관할 때 확정되며, 그 뒤에는 고치지 않고 새 목표에서 다룹니다."로, '이슈'는 이슈 관리 도구를 쓰지 않으면 삭제 |
 
 `docs/`가 제외되어 있는데 일부 문서만 강제로 추적 중인 저장소는 로컬로 봅니다. 새로 만드는 문서가 제외되기 때문입니다.
 
@@ -134,7 +140,7 @@ done
    | `{{RESOURCES}}` | 규약·아키텍처·작업 목록 문서의 경로와 읽을 시점 |
 
 2. **`.gitignore`**: 공유 방식이면 `templates/gitignore.shared.tmpl`에서 아직 없는 줄만 끝에 추가합니다. 이미 추적 중인 파일과 겹치면 추가하지 않고 보고합니다. Git 저장소이고 로컬 방식인데 `docs/`를 제외하는 규칙이 없으면 `docs/` 한 줄을 추가합니다. 파일 끝에 줄바꿈이 없으면 먼저 넣습니다.
-3. **진입 지침**: `CLAUDE.md`·`AGENTS.md` 중 존재하는 문서에 아래 절을 추가합니다. 한쪽이 다른 쪽을 정본으로 지정하면 정본에만 추가합니다. 공유 방식인데 진입 문서가 Git에서 제외되어 있으면, 연결이 다른 사람에게 전달되지 않는다고 보고합니다. 반대로 로컬 방식인데 진입 문서가 Git에 추적되면, 다른 사람에게는 `docs/`가 없으므로 본문을 "`docs/CONTEXT.md`가 있으면 작업을 시작하기 전에 읽고, 목표 작성, 설계, 구현, 보관은 `docs/sdd-workflow.md`의 절차를 따릅니다."로 바꾸고 보고합니다. 자동 생성 블록(`<!-- BEGIN … -->`)이 있으면 그 바깥에 추가합니다. Claude Code와 Codex가 자동으로 읽는 진입 문서는 각각 `CLAUDE.md`와 `AGENTS.md`입니다. 사용하는 제품의 문서가 없으면 정본을 가리키는 짧은 문서를 추가하자고 제안합니다. 둘 다 없으면 만들지 않고, `/opgl:scout`로 세션을 시작하도록 안내하면서 `/guideline-apply`를 제안합니다.
+3. **진입 지침**: `CLAUDE.md`·`AGENTS.md` 중 존재하는 문서에 아래 절을 추가합니다. 한쪽이 다른 쪽을 정본으로 지정하면 정본에만 추가합니다. 공유 방식인데 진입 문서가 Git에서 제외되어 있으면, 연결이 다른 사람에게 전달되지 않는다고 보고합니다. 반대로 로컬 방식인데 진입 문서가 Git에 추적되거나 새로 만드는 문서가 Git에서 제외되지 않으면, 다른 사람에게는 `docs/`가 없으므로 본문을 "`docs/CONTEXT.md`가 있으면 작업을 시작하기 전에 읽고, 목표 작성, 설계, 구현, 보관은 `docs/sdd-workflow.md`의 절차를 따릅니다."로 바꾸고 보고합니다. 자동 생성 블록(`<!-- BEGIN … -->`)이 있으면 그 바깥에 추가합니다. Claude Code와 Codex가 자동으로 읽는 진입 문서는 각각 `CLAUDE.md`와 `AGENTS.md`입니다. 사용하는 제품의 문서가 없으면 정본을 가리키는 짧은 문서를 추가하자고 제안합니다. 둘 다 없으면 사용자에게 확인하고, 사용하는 제품의 진입 문서를 아래 절만 담아 새로 만듭니다. `/guideline-apply`가 설치되어 있으면 언어별 지침까지 배치하는 방법도 함께 제안합니다. 만들지 않기로 하면 `/opgl:scout`로 세션을 시작하도록 안내합니다.
 
    ```markdown
    ## 목표 기반 개발(SDD)
@@ -185,6 +191,7 @@ git status --short -uall | diff "${TMPDIR:-/tmp}/sdd_status_before.txt" -   # �
 1. 새 세션에서 `/opgl:scout`
 2. 첫 목표: `/opgl:goal init "<무엇을, 왜>"`
 3. 목표 검토 → `/opgl:design init` → 설계 검토 → 사용자 확정 → `/opgl:go`
+4. (공유 방식) 팀원은 `docs/sdd-workflow.md`의 '준비' 절대로 도구를 설치
 ```
 
 ---
@@ -194,5 +201,5 @@ git status --short -uall | diff "${TMPDIR:-/tmp}/sdd_status_before.txt" -   # �
 - 기존 파일을 덮어쓰지 않고, 문서의 추적 상태(`git rm --cached` 등)를 바꾸지 않습니다. 커밋·푸시도 하지 않습니다.
 - OpenGoal이 설치한 파일은 수정하지 않습니다. 업데이트하면 사라지므로 프로젝트 규칙은 `CONTEXT.md`와 `sdd-workflow.md`에 둡니다.
 - `CONTEXT.md`의 영어 제목과 목표 문서의 `id`, `goal-id`, `parent`, `## Tasks`, `→ subgoal:`은 OpenGoal 명령이 사용하는 이름이므로 번역하지 않습니다.
-- OpenGoal 1.2.0을 기준으로 작성했습니다. 설치 버전이 다르면 `context` 명령의 Skeleton 제목과 템플릿을 먼저 대조합니다.
-- 코드 규약 배치는 `/guideline-apply`, 현황 분석은 `/project-analysis`의 일입니다. 규약 문서가 없으면 제안만 합니다.
+- OpenGoal 1.2.0을 기준으로 작성했습니다. 이 버전은 이미 설치된 곳에 `init --force`를 실행하면 Codex용 `opengoal-*/agents/openai.yaml` 3개를 지웁니다. 다시 설치할 때는 스크립트가 출력하는 기존 경로를 다른 곳으로 옮기고 새로 설치합니다.
+- 코드 규약 배치는 `/guideline-apply`, 현황 분석은 `/project-analysis`의 일입니다. 규약 문서가 없으면 제안만 합니다. 설치 범위가 `sdd`이면 두 스킬이 없으므로 이름을 권하지 않습니다.

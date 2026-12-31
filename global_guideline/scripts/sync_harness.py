@@ -11,13 +11,18 @@ import sys
 from datetime import datetime
 
 
+PROFILES = ("full", "skills", "sdd")
+GLOBAL_INSTRUCTIONS = {Path(".claude/CLAUDE.md"), Path(".codex/AGENTS.md")}
+SDD_SKILLS = {"code-review", "harness-sync", "sdd-apply"}
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
 def read_agent(path):
     # Repository agents use single-line scalar frontmatter, not arbitrary YAML.
-    match = re.match(r"\A---\n(.*?)\n---\n(.*)\Z", path.read_text(), re.S)
+    match = re.match(r"\A---\n(.*?)\n---\n(.*)\Z", path.read_text(encoding="utf-8"), re.S)
     if not match:
         raise ValueError(f"Invalid agent frontmatter: {path}")
     fields = {}
@@ -66,7 +71,7 @@ def render(source):
     result = {}
     for product in ("claude", "codex"):
         root = Path("." + product)
-        global_text = (source / "CLAUDE.md").read_text()
+        global_text = (source / "CLAUDE.md").read_text(encoding="utf-8")
         if product == "codex":
             global_text = codex_text(global_text, skills, agents)
             global_text = global_text.replace("~/.claude/", "~/.codex/")
@@ -112,13 +117,25 @@ def render(source):
     return result
 
 
-def synchronize(source, home, apply=False, accept_existing=False):
-    expected = render(source)
-    previous = {}
+def select(files, profile):
+    if profile == "full":
+        return files
+    return {path: data for path, data in files.items()
+            if path not in GLOBAL_INSTRUCTIONS
+            and (profile != "sdd" or path.parts[1] != "skills" or path.parts[2] in SDD_SKILLS)}
+
+
+def synchronize(source, home, apply=False, accept_existing=False, profile=None):
+    manifests = {}
     for product in ("claude", "codex"):
         manifest = home / ("." + product) / "harness-manifest.json"
-        if manifest.exists():
-            previous.update(json.loads(manifest.read_text())["files"])
+        manifests[product] = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {"files": {}}
+    previous = {path: value for manifest in manifests.values() for path, value in manifest["files"].items()}
+    # A plain run repeats the last installation, so a partial one does not grow by accident.
+    profile = profile or manifests["claude"].get("profile") or manifests["codex"].get("profile") or "full"
+    if profile not in PROFILES:
+        raise ValueError(f"Unknown profile: {profile}")
+    expected = select(render(source), profile)
     changes, conflicts = [], []
     for relative, data in expected.items():
         target = home / relative
@@ -134,13 +151,16 @@ def synchronize(source, home, apply=False, accept_existing=False):
             conflicts.append(relative)
     for path in changes:
         print(f"CHANGE {path}" + (" (local/unmanaged)" if path in conflicts else ""))
-    print(f"Managed {len(expected)} files; changes {len(changes)}; conflicts {len(conflicts)}")
+    print(f"Profile {profile}: managed {len(expected)} files; changes {len(changes)}; conflicts {len(conflicts)}")
     if not apply:
         return 1 if changes else 0
     if conflicts and not accept_existing:
         print("Local changes preserved. Review differences; --accept-existing approves overwrites.", file=sys.stderr)
+        if GLOBAL_INSTRUCTIONS.intersection(conflicts):
+            print("To keep your own CLAUDE.md and AGENTS.md, use --profile skills or --profile sdd.", file=sys.stderr)
         return 2
-    if not changes and all(previous.get(str(p)) == digest(data) for p, data in expected.items()):
+    recorded = all(m.get("source") == str(source) and m.get("profile") == profile for m in manifests.values())
+    if not changes and recorded and all(previous.get(str(p)) == digest(data) for p, data in expected.items()):
         return 0
     backup = home / ".codex" / "backups" / ("harness-sync-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
     backup.mkdir(parents=True, mode=0o700)
@@ -165,20 +185,27 @@ def synchronize(source, home, apply=False, accept_existing=False):
     for product in ("claude", "codex"):
         files = {str(p): digest(data) for p, data in expected.items() if p.parts[0] == "." + product}
         manifest = home / ("." + product) / "harness-manifest.json"
-        manifest.write_text(json.dumps({"source": str(source), "files": files}, indent=2) + "\n")
+        # Keep hashes outside this profile; without them a later full run reports those files as conflicts.
+        content = {"source": str(source), "profile": profile, "files": {**manifests[product]["files"], **files}}
+        manifest.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
     print(f"Backup: {backup}")
     return 0
 
 
 def main():
+    # A path the console cannot display must not turn a finished installation into an error.
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--home", type=Path, default=Path.home(), help="Installation home; use a temporary directory for verification")
     parser.add_argument("--apply", action="store_true", help="Write changed managed files after backup")
     parser.add_argument("--accept-existing", action="store_true", help="Overwrite reviewed local/unmanaged changes, with backup")
+    parser.add_argument("--profile", choices=PROFILES,
+                        help="full: everything; skills: full without the global CLAUDE.md/AGENTS.md; "
+                             "sdd: only what the SDD workflow uses (default: the installed profile, or full)")
     args = parser.parse_args()
     try:
-        return synchronize(args.source.resolve(), args.home.absolute(), args.apply, args.accept_existing)
+        return synchronize(args.source.resolve(), args.home.absolute(), args.apply, args.accept_existing, args.profile)
     except (OSError, ValueError, KeyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

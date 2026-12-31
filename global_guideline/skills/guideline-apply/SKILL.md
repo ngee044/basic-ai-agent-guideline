@@ -13,9 +13,12 @@ user-invocable: true
 ## Phase 0 — 위치·상태 확인
 
 ```bash
-# 템플릿 레포 (우선순위: 사용자 지정 경로 → 홈의 기본 위치)
-ls ~/basic-ai-agent-guideline/golang_guideline 2>/dev/null
-git -C ~/basic-ai-agent-guideline log -1 --format='%h %ad' --date=short 2>/dev/null
+# 템플릿 레포 (우선순위: 사용자 지정 경로 → 하네스를 설치할 때 기록된 위치)
+SOURCE=$(python3 -c 'import json, pathlib; print(json.loads((pathlib.Path.home() / ".claude/harness-manifest.json").read_text(encoding="utf-8"))["source"])')
+if [ -n "$SOURCE" ]; then
+  REPO=$(dirname "$SOURCE"); echo "$REPO"; ls "$REPO/golang_guideline"
+  git -C "$REPO" log -1 --format='%h %ad' --date=short
+fi
 # 대상 프로젝트 (기본: 현재 디렉터리)
 pwd && git rev-parse --is-inside-work-tree 2>/dev/null
 ls CLAUDE.md docs/CODING_CONVENTION.md 2>/dev/null

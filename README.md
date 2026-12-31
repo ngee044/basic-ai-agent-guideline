@@ -5,6 +5,52 @@
 
 문서 템플릿과 함께 **Codex·Claude 공통 하네스**를 제공합니다. 정책·역할·스킬은 `global_guideline/`에서 관리하고 제품별 파일 형식과 호출 표기만 변환해 양쪽 홈에 배포합니다. 구성과 변환 규칙은 [HARNESS.md](global_guideline/HARNESS.md)를 참조합니다.
 
+## SDD 빠른 시작
+
+코드를 쓰기 전에 목표와 설계를 문서로 확정하는 개발 방식(SDD, Spec Driven Development)을 자기 PC에 설치하고 프로젝트에 적용하는 순서입니다.
+
+**준비물:** Git, Python 3.9 이상, Node.js(20.17+, 22.13+, 23.5+ 중 하나), Claude Code 또는 Codex. macOS에서 확인했으며 Linux와 Windows는 확인하지 않았습니다.
+
+### 1. 내 PC에 설치 (PC마다 한 번)
+
+```bash
+git clone https://github.com/ngee044/basic-ai-agent-guideline.git
+cd basic-ai-agent-guideline
+
+# 하네스: --apply 없이 실행하면 설치될 파일만 보여 줍니다
+python3 global_guideline/scripts/sync_harness.py --profile sdd
+python3 global_guideline/scripts/sync_harness.py --profile sdd --apply
+
+# OpenGoal(/opgl:* 명령): 외부 npm 패키지 @opellen/opengoal 1.2.0을 내려받아 실행합니다
+python3 global_guideline/skills/sdd-apply/scripts/install_opengoal.py --apply
+```
+
+`--profile sdd`는 SDD에 필요한 스킬 3개와 에이전트 11개만 설치하고, 이미 쓰고 있는 `~/.claude/CLAUDE.md`와 `~/.codex/AGENTS.md`는 건드리지 않습니다. 다른 범위는 아래 [하네스 설치 범위](#하네스-설치-범위)에 있습니다. OpenGoal을 한 제품에만 설치하려면 `--tools claude`나 `--tools codex`를 붙입니다.
+
+### 2. 프로젝트에 적용 (프로젝트마다 한 번)
+
+프로젝트 폴더에서 **새 세션**을 열고 `/sdd-apply`(Codex는 `$sdd-apply`)를 실행합니다. `docs/CONTEXT.md`와 `docs/sdd-workflow.md`가 생기고, 이미 있는 `CLAUDE.md`·`AGENTS.md`에 안내가 추가됩니다. 두 문서가 없으면 새로 만들지 물어봅니다.
+
+### 3. 첫 목표 시작
+
+새 세션에서 아래 순서로 진행합니다. 전체 순서는 프로젝트의 `docs/sdd-workflow.md`에 있습니다.
+
+```text
+/opgl:scout                          현재 맥락 확인
+/opgl:goal init "<무엇을, 왜>"        목표 작성 → 검토
+/opgl:design init                    설계 작성 → 검토 → 사용자 확정
+/opgl:go                             구현
+```
+
+### 팀원과 함께 쓰기
+
+- `docs/`를 Git으로 공유하는 프로젝트이면 팀원은 1번만 하면 됩니다. 설치 방법은 `docs/sdd-workflow.md`의 '준비' 절에도 있습니다.
+- OpenGoal 명령까지 저장소에 넣으려면 프로젝트에 설치한 뒤 새로 생긴 `.claude/`와 `.codex/` 파일을 커밋합니다. 그러면 팀원은 OpenGoal을 따로 설치하지 않아도 됩니다. `.gitignore`가 두 폴더를 제외하는지 먼저 확인합니다.
+
+```bash
+python3 global_guideline/skills/sdd-apply/scripts/install_opengoal.py --root /프로젝트/경로 --apply
+```
+
 ## 디렉터리 구조
 
 | 디렉터리 | 설명 |
@@ -25,12 +71,22 @@
 
 복사 후 문서 내 `{{PLACEHOLDER}}`(예: `{{PROJECT_NAME}}`, `{{MODULE_PATH}}`, `{{DB}}`)를 프로젝트 값으로 채워 사용합니다.
 
+### 하네스 설치 범위
+
 `global_guideline/`은 사용자 홈에 배포합니다. 기본 실행은 dry run이며 로컬 변경은 내용 해시로 감지합니다.
 
 ```bash
 python3 global_guideline/scripts/sync_harness.py
 python3 global_guideline/scripts/sync_harness.py --apply
 ```
+
+| `--profile` | 설치하는 것 |
+| --- | --- |
+| `full` (기본) | 전역 지침, 스킬 9개, 에이전트 11개 |
+| `skills` | 전역 지침(`CLAUDE.md`·`AGENTS.md`)을 뺀 전체 |
+| `sdd` | `sdd-apply`·`code-review`·`harness-sync`와 에이전트 11개 |
+
+고른 범위는 기록되므로 다음부터는 `--profile` 없이 실행해도 같은 범위로 갱신합니다. 범위를 좁히면 그 밖의 설치된 파일은 남지만 더 이상 갱신되지 않습니다. 최신 내용으로 갱신하려면 `git pull` 후 `--apply`를 실행합니다. `HARNESS.md`는 어느 범위에서나 설치합니다.
 
 검토된 기존 설치본의 덮어쓰기가 승인된 경우에만 `--accept-existing`을 추가합니다. 백업 후 Codex TOML 역할·스킬과 Claude Markdown 역할·스킬, 전역 지침·카탈로그를 설치합니다. 현재 공통 구성은 **스킬 9개·에이전트 11개**입니다. 모델·권한·플러그인 설정은 각 제품에서 별도 관리합니다. 배포 후 새 세션에서 인식을 확인합니다.
 

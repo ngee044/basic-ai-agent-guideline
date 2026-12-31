@@ -4,7 +4,7 @@
 
 ## 하네스
 
-`~/.claude/agents/`(에이전트 11개)와 `~/.claude/skills/`(스킬 9개)에 공통 하네스를 둔다. 관리 원본은 `~/basic-ai-agent-guideline/global_guideline/`이며 같은 정책을 Codex와 Claude에 배포합니다.
+`~/.claude/agents/`(에이전트 11개)와 `~/.claude/skills/`(스킬 9개)에 공통 하네스를 둔다. 관리 원본의 위치는 `~/.claude/harness-manifest.json`의 `source`에 기록되며 같은 정책을 Codex와 Claude에 배포합니다.
 
 | 목적 | 스킬 |
 |------|------|
